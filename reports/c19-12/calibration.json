@@ -1,0 +1,165 @@
+{
+ "calibration_version": "ce-calibrate-v1",
+ "method": "temperature scaling, p' = sigmoid(logit(p) / T), T by NLL on the student 5-fold valid out-of-fold probabilities (train split only)",
+ "ece_bins": 10,
+ "high_threshold": 0.9,
+ "data": "main-v2.jsonl",
+ "student": {
+  "probs_file": "student-valid-probs-a05-t2-probs.json",
+  "settings": {
+   "alpha": 0.5,
+   "temperature": 2.0,
+   "soft": "kl",
+   "seed": 20261125,
+   "epochs": 4,
+   "lr": 5e-05,
+   "bs": 8,
+   "accum": 2,
+   "max_len": 224
+  },
+  "temperature": 0.9881,
+  "all": {
+   "before": {
+    "pairs": 873,
+    "ece": 0.0643,
+    "nll": 0.4133,
+    "brier": 0.1284,
+    "accuracy_at_0.5": 0.827,
+    "high_pairs": 0,
+    "high_share": 0.0,
+    "high_precision": null,
+    "high_wrong": 0,
+    "progress_share": 0.3162
+   },
+   "after": {
+    "pairs": 873,
+    "ece": 0.0637,
+    "nll": 0.4133,
+    "brier": 0.1284,
+    "accuracy_at_0.5": 0.827,
+    "high_pairs": 0,
+    "high_share": 0.0,
+    "high_precision": null,
+    "high_wrong": 0,
+    "progress_share": 0.3162
+   }
+  },
+  "dialogue": {
+   "before": {
+    "pairs": 508,
+    "ece": 0.085,
+    "nll": 0.3392,
+    "brier": 0.099,
+    "accuracy_at_0.5": 0.8701,
+    "high_pairs": 0,
+    "high_share": 0.0,
+    "high_precision": null,
+    "high_wrong": 0,
+    "progress_share": 0.2539
+   },
+   "after": {
+    "pairs": 508,
+    "ece": 0.0829,
+    "nll": 0.3383,
+    "brier": 0.0989,
+    "accuracy_at_0.5": 0.8701,
+    "high_pairs": 0,
+    "high_share": 0.0,
+    "high_precision": null,
+    "high_wrong": 0,
+    "progress_share": 0.2539
+   }
+  },
+  "cross_fitted": {
+   "fold_temperatures": {
+    "0": 1.0074,
+    "1": 1.0106,
+    "2": 1.0343,
+    "3": 0.9917,
+    "4": 0.9035
+   },
+   "all": {
+    "pairs": 873,
+    "ece": 0.0639,
+    "nll": 0.4171,
+    "brier": 0.1294,
+    "accuracy_at_0.5": 0.827,
+    "high_pairs": 0,
+    "high_share": 0.0,
+    "high_precision": null,
+    "high_wrong": 0,
+    "progress_share": 0.3162
+   },
+   "dialogue": {
+    "pairs": 508,
+    "ece": 0.0867,
+    "nll": 0.3404,
+    "brier": 0.0995,
+    "accuracy_at_0.5": 0.8701,
+    "high_pairs": 0,
+    "high_share": 0.0,
+    "high_precision": null,
+    "high_wrong": 0,
+    "progress_share": 0.2539
+   }
+  }
+ },
+ "teacher": {
+  "probs_file": "teacher-oof.json",
+  "train_domain": "all",
+  "pairs_with_probability": 873,
+  "raw": {
+   "all": {
+    "pairs": 873,
+    "ece": 0.0712,
+    "nll": 0.38,
+    "brier": 0.1068,
+    "accuracy_at_0.5": 0.8683,
+    "high_pairs": 186,
+    "high_share": 0.2131,
+    "high_precision": 0.8172,
+    "high_wrong": 34,
+    "progress_share": 0.3162
+   },
+   "dialogue": {
+    "pairs": 508,
+    "ece": 0.0388,
+    "nll": 0.2101,
+    "brier": 0.0646,
+    "accuracy_at_0.5": 0.9213,
+    "high_pairs": 83,
+    "high_share": 0.1634,
+    "high_precision": 0.8916,
+    "high_wrong": 9,
+    "progress_share": 0.2539
+   }
+  },
+  "own_temperature_reference": {
+   "temperature": 1.7943,
+   "all": {
+    "pairs": 873,
+    "ece": 0.0296,
+    "nll": 0.3231,
+    "brier": 0.1002,
+    "accuracy_at_0.5": 0.8683,
+    "high_pairs": 40,
+    "high_share": 0.0458,
+    "high_precision": 0.875,
+    "high_wrong": 5,
+    "progress_share": 0.3162
+   },
+   "dialogue": {
+    "pairs": 508,
+    "ece": 0.0493,
+    "nll": 0.2175,
+    "brier": 0.0646,
+    "accuracy_at_0.5": 0.9213,
+    "high_pairs": 20,
+    "high_share": 0.0394,
+    "high_precision": 0.95,
+    "high_wrong": 1,
+    "progress_share": 0.2539
+   }
+  }
+ }
+}

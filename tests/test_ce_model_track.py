@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools import ce_common, ce_data_v2, ce_replay, ce_train, nc_labels  # noqa: E402
+from tools import ce_calibrate, ce_common, ce_data_v2, ce_replay, ce_train, nc_labels  # noqa: E402
 from tools.ce_common import ABSTAIN, PROGRESS, REPEAT  # noqa: E402
 
 HAS_TORCH = all(importlib.util.find_spec(m) for m in ('torch', 'transformers', 'tokenizers'))
@@ -175,6 +175,40 @@ class ReplayTest(unittest.TestCase):
         # stall session : 6 and 9 both see p2 (role b's latest) -> both cancelled, the cap of 2 is used up
         self.assertEqual((human['detection_observe'], human['first_stop_steps']), ('0/1', []))
         self.assertEqual(human['cancels'], 4)
+
+
+class CalibrateTest(unittest.TestCase):
+    def test_temperature_recovers_overconfidence(self):
+        import math
+        rng = random.Random(3)
+        zs = [rng.gauss(0, 2) for _ in range(3000)]
+        ys = [int(rng.random() < 1 / (1 + math.exp(-z))) for z in zs]  # calibrated at logit z
+        ps = [1 / (1 + math.exp(-2.5 * z)) for z in zs]               # reported logit 2.5 z : overconfident
+        t = ce_calibrate.fit_temperature(ps, ys)
+        self.assertAlmostEqual(t, 2.5, delta=0.3)
+        self.assertLess(ce_calibrate.ece([ce_calibrate.scaled(p, t) for p in ps], ys), ce_calibrate.ece(ps, ys))
+
+    def test_scaling_keeps_the_half_decision_and_ece_known_value(self):
+        for p in (0.2, 0.49, 0.51, 0.97):
+            self.assertEqual(ce_calibrate.scaled(p, 3.0) >= 0.5, p >= 0.5)
+        self.assertAlmostEqual(ce_calibrate.ece([0.95, 0.95, 0.05, 0.05], [1, 0, 0, 0]), 0.5 * 0.45 + 0.5 * 0.05)
+        rep = ce_calibrate.report([0.95, 0.92, 0.3], [1, 0, 0])
+        self.assertEqual((rep['high_pairs'], rep['high_precision'], rep['high_wrong']), (2, 0.5, 1))
+
+    def test_fit_reads_train_only_and_apply(self):
+        rows = fake_rows(sessions=10) + [dict(r, split='test', pair_id='t' + r['pair_id']) for r in fake_rows(2)]
+        probs = {r['pair_id']: (0.8 if r['label'] else 0.3) for r in rows if r['split'] == 'train'}
+        with tempfile.TemporaryDirectory() as d:
+            data, sp = Path(d) / 'd.jsonl', Path(d) / 's.json'
+            ce_common.write_jsonl(data, rows)
+            sp.write_text(json.dumps({'probs': probs}))
+            res = ce_calibrate.fit(sp, data, teacher_file=sp)
+            self.assertEqual(res['student']['all']['before']['pairs'], 40)
+            self.assertEqual(set(res['student']['cross_fitted']['fold_temperatures']), {'0', '1', '2', '3', '4'})
+            n = ce_calibrate.apply(sp, 2.0, Path(d) / 'c.json')
+            out = json.loads((Path(d) / 'c.json').read_text())
+            self.assertEqual(n, 40)
+            self.assertAlmostEqual(out['probs'][next(iter(probs))], round(ce_calibrate.scaled(probs[next(iter(probs))], 2.0), 6))
 
 
 @unittest.skipUnless(HAS_TORCH, 'torch / transformers / tokenizers not in this venv')
