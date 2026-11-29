@@ -1,0 +1,187 @@
+{
+ "model_fp32": "docs/handoff/model-track/bge-ft/runs/student-v2-int8/model-fp32.onnx",
+ "max_len": 224,
+ "data": "main-v2.jsonl",
+ "calibration_temperature": 0.9881,
+ "latency_note": "ONNX Runtime CPU, intra-op 2 / inter-op 1 threads, batch 1, padded to max_len, all files measured in this one process",
+ "rows": {
+  "fp32": {
+   "file": "model-fp32.onnx",
+   "size_mb": 408.3,
+   "nodes": {
+    "MatMul": 48,
+    "Gather": 40,
+    "Gemm": 2
+   },
+   "accuracy": 0.8901,
+   "dialogue": {
+    "pairs": 108,
+    "model": 0.8889,
+    "rule": 0.9074
+   },
+   "by_split": {
+    "test": {
+     "pairs": 80,
+     "model": 0.8875,
+     "rule": 0.9,
+     "dialogue_pairs": 6,
+     "dialogue_model": 0.8333,
+     "dialogue_rule": 0.6667
+    },
+    "test-nc": {
+     "pairs": 102,
+     "model": 0.8922,
+     "rule": 0.9216,
+     "dialogue_pairs": 102,
+     "dialogue_model": 0.8922,
+     "dialogue_rule": 0.9216
+    }
+   },
+   "latency_ms_cpu": {
+    "tokens": 224,
+    "threads": 2,
+    "runs": 200,
+    "p50": 25.39,
+    "p99": 32.58
+   },
+   "pairs_at_0.9_calibrated": 0
+  },
+  "matmul-pc-ol": {
+   "quantization": {
+    "op_types": [
+     "MatMul"
+    ],
+    "quantized_nodes": 35,
+    "per_channel": true,
+    "outlier_matmuls_kept_fp32": {
+     "/roberta/encoder/layer.0/output/dense/MatMul": [
+      116.31,
+      1.55
+     ]
+    },
+    "kept_fp32": "word / position embeddings (Gather), classifier dense + out_proj (Gemm, which the quantizer rewrites as MatMul + Add, not quantized), activation x activation MatMul"
+   },
+   "file": "model-int8-matmul-pc-ol.onnx",
+   "size_mb": 379.8,
+   "nodes": {
+    "MatMul": 15,
+    "MatMulInteger": 35,
+    "DynamicQuantizeLinear": 23,
+    "Gather": 40
+   },
+   "accuracy": 0.8901,
+   "dialogue": {
+    "pairs": 108,
+    "model": 0.8889,
+    "rule": 0.9074
+   },
+   "by_split": {
+    "test": {
+     "pairs": 80,
+     "model": 0.8875,
+     "rule": 0.9,
+     "dialogue_pairs": 6,
+     "dialogue_model": 0.8333,
+     "dialogue_rule": 0.6667
+    },
+    "test-nc": {
+     "pairs": 102,
+     "model": 0.8922,
+     "rule": 0.9216,
+     "dialogue_pairs": 102,
+     "dialogue_model": 0.8922,
+     "dialogue_rule": 0.9216
+    }
+   },
+   "latency_ms_cpu": {
+    "tokens": 224,
+    "threads": 2,
+    "runs": 200,
+    "p50": 12.88,
+    "p99": 14.94
+   },
+   "decision_changes": 0,
+   "max_prob_difference": 0.0799,
+   "accuracy_difference": 0.0,
+   "decision_changes_at_0.9_calibrated": 0,
+   "pairs_at_0.9_calibrated": 0
+  },
+  "matmul-pc-ol-emb": {
+   "quantization": {
+    "op_types": [
+     "MatMul",
+     "Gather"
+    ],
+    "quantized_nodes": 36,
+    "per_channel": true,
+    "word_embedding_quantized": [
+     "/roberta/embeddings/word_embeddings/Gather"
+    ],
+    "outlier_matmuls_kept_fp32": {
+     "/roberta/encoder/layer.0/output/dense/MatMul": [
+      116.31,
+      1.55
+     ]
+    },
+    "kept_fp32": "word / position embeddings (Gather), classifier dense + out_proj (Gemm, which the quantizer rewrites as MatMul + Add, not quantized), activation x activation MatMul"
+   },
+   "file": "model-int8-matmul-pc-ol-emb.onnx",
+   "size_mb": 105.1,
+   "nodes": {
+    "MatMul": 15,
+    "MatMulInteger": 35,
+    "DynamicQuantizeLinear": 23,
+    "DequantizeLinear": 1,
+    "Gather": 40
+   },
+   "accuracy": 0.8901,
+   "dialogue": {
+    "pairs": 108,
+    "model": 0.8889,
+    "rule": 0.9074
+   },
+   "by_split": {
+    "test": {
+     "pairs": 80,
+     "model": 0.8875,
+     "rule": 0.9,
+     "dialogue_pairs": 6,
+     "dialogue_model": 0.8333,
+     "dialogue_rule": 0.6667
+    },
+    "test-nc": {
+     "pairs": 102,
+     "model": 0.8922,
+     "rule": 0.9216,
+     "dialogue_pairs": 102,
+     "dialogue_model": 0.8922,
+     "dialogue_rule": 0.9216
+    }
+   },
+   "latency_ms_cpu": {
+    "tokens": 224,
+    "threads": 2,
+    "runs": 200,
+    "p50": 14.09,
+    "p99": 16.87
+   },
+   "decision_changes": 0,
+   "max_prob_difference": 0.0595,
+   "accuracy_difference": 0.0,
+   "decision_changes_at_0.9_calibrated": 0,
+   "pairs_at_0.9_calibrated": 0
+  }
+ },
+ "outlier_probe": {
+  "pairs": 64,
+  "split": "train",
+  "rule": "max |x| > 10.0 x p99.9",
+  "matmuls": {
+   "/roberta/encoder/layer.0/output/dense/MatMul": [
+    116.31,
+    1.55
+   ]
+  }
+ },
+ "pairs": 182
+}

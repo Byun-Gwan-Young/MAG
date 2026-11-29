@@ -282,6 +282,19 @@ class TinyModelTest(unittest.TestCase):
             self.assertEqual(len(a), len(b))
             lat = ce_int8.latency(int8, out, max_len=32, runs=5, warm=1)
             self.assertEqual(lat['tokens'], 32)
+            data = Path(out) / 'd.jsonl'
+            ce_common.write_jsonl(data, fake_rows(sessions=5) + [dict(r, split='test') for r in fake_rows(2, seed=2)])
+            res = ce_int8.variants(out, data, ['matmul', 'matmul-pc', 'matmul-ol', 'matmul-pc-ol-emb'], calibration=2.0, max_len=32, runs=3)
+            self.assertIn('outlier_probe', res)
+            for v in ('matmul', 'matmul-pc'):
+                row = res['rows'][v]
+                f = res['rows']['fp32']['nodes']  # the quantizer rewrites Gemm as MatMul + Add; those stay fp32
+                self.assertEqual(row['nodes']['MatMul'], f['MatMul'] - row['quantization']['quantized_nodes'] + f.get('Gemm', 0))
+                self.assertGreater(row['nodes'].get('MatMulInteger', 0), 0)
+                self.assertIn('decision_changes_at_0.9_calibrated', row)
+            emb = res['rows']['matmul-pc-ol-emb']
+            self.assertEqual(len(emb['quantization']['word_embedding_quantized']), 1)
+            self.assertGreaterEqual(emb['nodes'].get('DequantizeLinear', 0), 1)  # the table is stored as int8
 
 
 if __name__ == '__main__':

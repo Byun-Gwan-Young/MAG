@@ -1,0 +1,77 @@
+{
+ "a05-t2 (지난번)": {
+  "dialogue": {
+   "pairs": 508,
+   "accuracy": 0.8701,
+   "max_prob": 0.8537,
+   "high_pairs": 0,
+   "high_precision": null,
+   "high_wrong": 0
+  },
+  "all": {
+   "pairs": 873,
+   "accuracy": 0.827,
+   "max_prob": 0.8554,
+   "high_pairs": 0,
+   "high_precision": null,
+   "high_wrong": 0
+  },
+  "original_run_dialogue": 0.8701
+ },
+ "a05-t1": {
+  "dialogue": {
+   "pairs": 508,
+   "accuracy": 0.8681,
+   "max_prob": 0.8365,
+   "high_pairs": 0,
+   "high_precision": null,
+   "high_wrong": 0
+  },
+  "all": {
+   "pairs": 873,
+   "accuracy": 0.8247,
+   "max_prob": 0.8368,
+   "high_pairs": 0,
+   "high_precision": null,
+   "high_wrong": 0
+  },
+  "original_run_dialogue": 0.8681
+ },
+ "alpha0": {
+  "dialogue": {
+   "pairs": 508,
+   "accuracy": 0.8465,
+   "max_prob": 0.8083,
+   "high_pairs": 0,
+   "high_precision": null,
+   "high_wrong": 0
+  },
+  "all": {
+   "pairs": 873,
+   "accuracy": 0.8087,
+   "max_prob": 0.8095,
+   "high_pairs": 0,
+   "high_precision": null,
+   "high_wrong": 0
+  },
+  "original_run_dialogue": 0.8484
+ },
+ "선생": {
+  "dialogue": {
+   "pairs": 508,
+   "accuracy": 0.9213,
+   "max_prob": 0.9973,
+   "high_pairs": 83,
+   "high_precision": 0.8916,
+   "high_wrong": 9
+  },
+  "all": {
+   "pairs": 873,
+   "accuracy": 0.8683,
+   "max_prob": 0.9973,
+   "high_pairs": 186,
+   "high_precision": 0.8172,
+   "high_wrong": 34
+  }
+ }
+}
