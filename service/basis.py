@@ -69,16 +69,17 @@ def _tests(value):
 
 def step_shape(*, n, agent, state, decision=None, stop_text=None, blocked=False, tests=None, paths=None,
                status=None, adopted=None, issue_ids=None, consecutive=None, revert_to=None, reason=None,
-               unmeasured_metrics=(), events=()):
-    return {'n': n, 'agent': agent, 'state': state, 'decision': decision, 'stop_text': stop_text,
+               unmeasured_metrics=(), events=(), second_stage=None):
+    return {'second_stage': second_stage if isinstance(second_stage, dict) else None,'n': n, 'agent': agent, 'state': state, 'decision': decision, 'stop_text': stop_text,
             'blocked': bool(blocked), 'tests': _tests(tests), 'paths': list(paths) if paths is not None else None,
             'status': status, 'adopted': _count(adopted), 'issue_ids': _ids(issue_ids),
             'consecutive': _count(consecutive), 'revert_to': _count(revert_to), 'reason': reason,
             'unmeasured_metrics': list(unmeasured_metrics or ()), 'events': list(events or ())}
 
 
-def from_live(row, progress=None, criteria=None):
-    """The live API's step row (backend/routers/live._step_row) with the judgement's stored progress and criteria."""
+def from_live(row, progress=None, criteria=None, second_stage=None):
+    """The live API's step row (backend/routers/live._step_row) with the judgement's stored progress and criteria
+    (and the C-19-13 2nd judgement record, when the gateway made one)."""
     progress, criteria = progress or {}, criteria or {}
     report = row.get('report') or {}
     t3 = progress.get('t3') or {}
@@ -94,7 +95,7 @@ def from_live(row, progress=None, criteria=None):
                       revert_to=t3.get('revert_to_step') if t3.get('global_revert') else None,
                       reason=progress.get('reason') or (criteria.get('reason') if criteria.get('decision') ==
                                                         'unmeasured' else None),
-                      unmeasured_metrics=missing, events=progress.get('events') or ())
+                      unmeasured_metrics=missing, events=progress.get('events') or (), second_stage=second_stage)
 
 
 def from_replay(fact):
@@ -182,7 +183,15 @@ def _same_items(step, previous):
 
 
 def line(step, previous=None, limit=None):
-    """The basis line for one step (step_shape), given the same role's previous step."""
+    """The basis line for one step (step_shape), given the same role's previous step ; a 2nd judgement (C-19-13) adds
+    its note after it."""
+    base = _line(step, previous, limit)
+    from service.second_stage import basis_line
+    note = basis_line(step.get('second_stage'))
+    return base if note is None else f'{base} · {note}'
+
+
+def _line(step, previous=None, limit=None):
     if step['stop_text']:
         return step['stop_text']
     if step['blocked']:

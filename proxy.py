@@ -107,8 +107,11 @@ def blocking_stop(session, params):
     """
     if session.meta.get("guardrail_mode") != "block" or params.get("phase") != DEMO_PHASE:
         return None
+    # C-19-13 : a STOP the service gateway's 2nd judgement cancelled (mode on) is not one to refuse on. The rule's
+    # record is unchanged ; only the gateway sets second_stage, so the Mac proxy behaves as before.
     return next((o for o in session.observations
-                 if (o.get("criteria") or {}).get("decision") in STOP_DECISIONS), None)
+                 if (o.get("criteria") or {}).get("decision") in STOP_DECISIONS
+                 and not (o.get("second_stage") or {}).get("cancelled")), None)
 
 
 def stop_error(session, stop):

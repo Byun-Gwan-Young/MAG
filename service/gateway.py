@@ -34,6 +34,14 @@ and the upstream timeout (600 s read, DM-79) are the Mac proxy's own. What the g
   key again). X-Guardrail-Peer marks a handed-over request so it is never handed back. /healthz tells the drain how
   many sessions are still open and how long ago the last request came.
 
+- C-19-13 (DM-118, DM-125) 2nd judgement (service/second_stage.py) : when the rule's judgement of a new step is a
+  STOP in a dialogue session (no artifact observed), the student model scores each role's latest utterance pair and
+  P(진전) >= 0.9 cancels the STOP (at most 2 per session). Mode off · shadow (default : record "would have cancelled"
+  only) · on (cancel : the record says so, block mode does not refuse on it, it is not the session's first STOP).
+  The rule's own decision and sentence are stored unchanged ; the 2nd judgement adds `second_stage` (numbers only) to
+  the observation and to the judgement's result_data. The model is checked by sha256 at start ; without it the
+  gateway runs on the rule alone (/healthz second_stage).
+
 Limits (reported) : one worker ; sessions live in this process's memory, so a session recorded before a gateway restart
 cannot continue (409 : use a new session key) once the process that held it is gone ; DB writes are synchronous
 inside the request.
@@ -63,6 +71,7 @@ from fastapi.responses import JSONResponse, Response  # noqa: E402
 import proxy  # noqa: E402
 from experiment_config import PHASE_HEADER, load_run_conditions  # noqa: E402
 from explain_v1 import STOP_DECISIONS  # noqa: E402
+from service.second_stage import cancelled as second_stage_cancelled  # noqa: E402
 
 logger = logging.getLogger(__name__)
 
@@ -187,8 +196,9 @@ class LiveRepository:
     structured judge input leave this class ; request and response bodies stay in the proxy's memory.
     """
 
-    def __init__(self, live, project_id, provider):
+    def __init__(self, live, project_id, provider, second_stage=None):
         self.live, self.project_id, self.provider = live, project_id, provider
+        self.second_stage = second_stage
         self.declared = {}   # session key -> scenario key the caller declared (X-Guardrail-Scenario)
         self.written = {}    # session key -> {'turns', 'observations', 'ended'} already in the DB
 
@@ -260,23 +270,34 @@ class LiveRepository:
             step, agent = observation['step_id'], observation.get('agent_id')
             criteria = observation.get('criteria') or {}
             progress = observation.get('progress') or {}
+            # C-19-13 : once per observation (a retried save after a failed DB write reuses the record). It is set on
+            # the proxy's own observation, so block mode and the observation response see it.
+            if self.second_stage is not None and 'second_stage' not in observation:
+                judged = self.second_stage.observe(db_id, observation, turns)
+                if judged is not None:
+                    observation['second_stage'] = judged
+            result = {'collection': observation.get('collection'), 'progress': progress, 'criteria': criteria}
+            if observation.get('second_stage') is not None:
+                result['second_stage'] = observation['second_stage']
             self.live.add_observation(db_id, step, agent, observation_data(observation))
             self.live.add_judgement(
                 db_id, step, agent, criteria.get('decision') or 'unmeasured',
                 criteria.get('criteria_version') or meta.get('criteria_version'), progress.get('state'),
                 _count(criteria.get('consecutive_steps')),
                 criteria.get('reason') if isinstance(criteria.get('reason'), str) else None,
-                _count(observation.get('judgement_ns')),
-                {'collection': observation.get('collection'), 'progress': progress, 'criteria': criteria})
+                _count(observation.get('judgement_ns')), result)
             state['observations'] += 1
         if record['status'] == 'ended' and not state['ended']:
             tokens = [t.get('tokens') for t in turns]
             first_stop = next((o['step_id'] for o in observations
-                               if (o.get('criteria') or {}).get('decision') in STOP_DECISIONS), None)
+                               if (o.get('criteria') or {}).get('decision') in STOP_DECISIONS
+                               and not second_stage_cancelled(o)), None)
             self.live.end_live_session(db_id, meta.get('termination_reason'), len(observations),
                                        sum(tokens) if all(_count(t) is not None for t in tokens) else None,
                                        first_stop)
             state['ended'] = True
+            if self.second_stage is not None:
+                self.second_stage.end(db_id)   # the held utterances go with the session
 
 
 @dataclass
@@ -288,8 +309,9 @@ class Inner:
 
 class Gateway:
     def __init__(self, accounts, live, transport=None, workdir=None, max_body=DEFAULT_MAX_BODY, root=ROOT,
-                 peer=None, peer_transport=None):
+                 peer=None, peer_transport=None, second_stage=None):
         self.accounts, self.live, self.transport, self.max_body = accounts, live, transport, max_body
+        self.second_stage = second_stage   # C-19-13 : one per process, shared by every inner proxy
         # C-19-11 : the other slot's gateway (http://127.0.0.1:<port>), None when there is none.
         self.peer = None if peer is None else httpx.AsyncClient(base_url=peer, timeout=PEER_TIMEOUT,
                                                                 transport=peer_transport)
@@ -311,7 +333,7 @@ class Gateway:
         path = folder / f'gateway-{provider}-{mode}.yaml'
         path.write_text(yaml.safe_dump(inner_config(mode, provider, base_url, model, self.demo_model),
                                        allow_unicode=True, sort_keys=False), encoding='utf-8')
-        repository = LiveRepository(self.live, project_id, provider)
+        repository = LiveRepository(self.live, project_id, provider, self.second_stage)
         app = proxy.create_app(repository=repository, transport=self.transport, config_path=path)
         client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app, raise_app_exceptions=False),
                                    base_url='http://inner-proxy', timeout=None)
@@ -455,14 +477,23 @@ def model_name(value):
 
 
 def create_app(*, accounts=None, live=None, transport=None, workdir=None, max_body=None, root=ROOT, peer=None,
-               peer_transport=None):
+               peer_transport=None, second_stage=None):
     if accounts is None:
         from storage import accounts
     if live is None:
         from storage import live
     if max_body is None:
         max_body = int(os.environ.get(MAX_BODY_ENV, DEFAULT_MAX_BODY))
-    gateway = Gateway(accounts, live, transport, workdir, max_body, root, peer, peer_transport)
+    if second_stage is None:
+        # Loaded once at start (sha256 checked) ; off, missing or different = rule only (never fails the gateway).
+        from service.second_stage import SecondStage
+        try:
+            second_stage = SecondStage()
+        except Exception as exc:
+            logger.warning('2nd judgement off : configuration unreadable (%s)', type(exc).__name__)
+            second_stage = False
+    gateway = Gateway(accounts, live, transport, workdir, max_body, root, peer, peer_transport,
+                      second_stage or None)
     app = FastAPI(title='MAG service gateway (Multi-Agent Guardrail)', version=GATEWAY_VERSION,
                   docs_url=None, redoc_url=None, openapi_url=None)
     app.state.gateway = gateway
@@ -590,7 +621,9 @@ def create_app(*, accounts=None, live=None, transport=None, workdir=None, max_bo
         # Local only (Caddy does not route it) : no project, key or address in it.
         return {'status': 'ok', 'gateway_version': GATEWAY_VERSION, 'inner_proxies': len(gateway.inner),
                 'sessions': len(gateway.routes), 'open_sessions': gateway.open_sessions(),
-                'idle_seconds': round(time.monotonic() - gateway.last_request)}
+                'idle_seconds': round(time.monotonic() - gateway.last_request),
+                'second_stage': gateway.second_stage.status() if gateway.second_stage is not None else
+                {'mode': 'off', 'state': 'disabled', 'reason': 'config_unreadable'}}
 
     return app
 

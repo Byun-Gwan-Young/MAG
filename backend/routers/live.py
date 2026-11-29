@@ -135,7 +135,10 @@ def _step_row(observation, judgement):
     artifact = data.get("artifact") or {}
     conversation = data.get("conversation") or {}
     t3 = progress.get("t3") or {}
-    explanation = criteria.get("explanation") if criteria.get("decision") in STOP_DECISIONS else None
+    # C-19-13 : a STOP the 2nd judgement cancelled (mode on) is shown as a cancelled STOP, not as the STOP.
+    cancelled = bool((result.get("second_stage") or {}).get("cancelled"))
+    explanation = (criteria.get("explanation") if criteria.get("decision") in STOP_DECISIONS and not cancelled
+                   else None)
     state = progress.get("state")
     reverted = (progress.get("flags") or {}).get("revert") or t3.get("global_revert")
     tests = (None if artifact.get("test_pass_count") is None
@@ -180,7 +183,8 @@ def _view(project, row, progress, now, calls=(), utterances=()):
     _add_tokens(rows, calls)
     # C-19-9b part 2 : one basis line per step from the recorded signal values (service/basis.py).
     results = [((judgements.get(r["n"]) or {}).get("result_data") or {}) if not r["blocked"] else {} for r in rows]
-    shapes = [basis.from_live(r, res.get("progress"), res.get("criteria")) for r, res in zip(rows, results)]
+    shapes = [basis.from_live(r, res.get("progress"), res.get("criteria"), res.get("second_stage"))
+              for r, res in zip(rows, results)]
     for r, text in zip(rows, basis.annotate(shapes)):
         r["basis"] = text
     # C-19-9b part 3 : each step's stored response excerpts (call order), when the project keeps them.

@@ -8,6 +8,7 @@ reaches the other slot unchanged and no log line carries it, and /healthz tells 
 """
 import contextlib
 import io
+import json
 import logging
 import os
 from pathlib import Path
@@ -177,7 +178,9 @@ class TwoSlots(unittest.IsolatedAsyncioTestCase):
         health = (await self.old_client.get('/healthz')).json()
         self.assertEqual((health['sessions'], health['open_sessions']), (2, 1))
         self.assertEqual(set(health), {'status', 'gateway_version', 'inner_proxies', 'sessions', 'open_sessions',
-                                       'idle_seconds'})                      # no project, key or address
+                                       'idle_seconds', 'second_stage'})      # no project, key or address
+        # C-19-13 : the 2nd judgement's state names the model and the reason only (no folder or address).
+        self.assertNotIn('/', json.dumps(health['second_stage']))
 
     def test_the_other_slot_is_the_other_port_on_loopback_only(self):
         self.assertEqual(gateway.PEER_PORTS, {8050: 8051, 8051: 8050})
