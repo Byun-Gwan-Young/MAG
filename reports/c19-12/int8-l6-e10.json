@@ -1,0 +1,132 @@
+{
+ "model_fp32": "docs/handoff/model-track/bge-ft/runs/student-v2-l6-e10-int8/model-fp32.onnx",
+ "max_len": 224,
+ "data": "main-v2.jsonl",
+ "calibration_temperature": null,
+ "latency_note": "ONNX Runtime CPU, intra-op 2 / inter-op 1 threads, batch 1, padded to max_len, all files measured in this one process",
+ "rows": {
+  "fp32": {
+   "file": "model-fp32.onnx",
+   "size_mb": 408.3,
+   "nodes": {
+    "MatMul": 48,
+    "Gather": 40,
+    "Gemm": 2
+   },
+   "accuracy": 0.8846,
+   "dialogue": {
+    "pairs": 108,
+    "model": 0.9167,
+    "rule": 0.9074
+   },
+   "by_split": {
+    "test": {
+     "pairs": 80,
+     "model": 0.85,
+     "rule": 0.9,
+     "dialogue_pairs": 6,
+     "dialogue_model": 1.0,
+     "dialogue_rule": 0.6667
+    },
+    "test-nc": {
+     "pairs": 102,
+     "model": 0.9118,
+     "rule": 0.9216,
+     "dialogue_pairs": 102,
+     "dialogue_model": 0.9118,
+     "dialogue_rule": 0.9216
+    }
+   },
+   "latency_ms_cpu": {
+    "tokens": 224,
+    "threads": 2,
+    "runs": 200,
+    "p50": 26.07,
+    "p99": 30.63
+   }
+  },
+  "matmul-pc-ol-emb": {
+   "quantization": {
+    "op_types": [
+     "MatMul",
+     "Gather"
+    ],
+    "quantized_nodes": 35,
+    "per_channel": true,
+    "word_embedding_quantized": [
+     "/roberta/embeddings/word_embeddings/Gather"
+    ],
+    "outlier_matmuls_kept_fp32": {
+     "/roberta/encoder/layer.0/output/dense/MatMul": [
+      118.57,
+      1.59
+     ],
+     "/roberta/encoder/layer.2/output/dense/MatMul": [
+      128.96,
+      1.94
+     ]
+    },
+    "kept_fp32": "word / position embeddings (Gather), classifier dense + out_proj (Gemm, which the quantizer rewrites as MatMul + Add, not quantized), activation x activation MatMul"
+   },
+   "file": "model-int8-matmul-pc-ol-emb.onnx",
+   "size_mb": 106.8,
+   "nodes": {
+    "MatMul": 16,
+    "MatMulInteger": 34,
+    "DynamicQuantizeLinear": 22,
+    "DequantizeLinear": 1,
+    "Gather": 40
+   },
+   "accuracy": 0.8791,
+   "dialogue": {
+    "pairs": 108,
+    "model": 0.9074,
+    "rule": 0.9074
+   },
+   "by_split": {
+    "test": {
+     "pairs": 80,
+     "model": 0.85,
+     "rule": 0.9,
+     "dialogue_pairs": 6,
+     "dialogue_model": 1.0,
+     "dialogue_rule": 0.6667
+    },
+    "test-nc": {
+     "pairs": 102,
+     "model": 0.902,
+     "rule": 0.9216,
+     "dialogue_pairs": 102,
+     "dialogue_model": 0.902,
+     "dialogue_rule": 0.9216
+    }
+   },
+   "latency_ms_cpu": {
+    "tokens": 224,
+    "threads": 2,
+    "runs": 200,
+    "p50": 13.74,
+    "p99": 16.04
+   },
+   "decision_changes": 1,
+   "max_prob_difference": 0.107,
+   "accuracy_difference": -0.0055
+  }
+ },
+ "outlier_probe": {
+  "pairs": 64,
+  "split": "train",
+  "rule": "max |x| > 10.0 x p99.9",
+  "matmuls": {
+   "/roberta/encoder/layer.0/output/dense/MatMul": [
+    118.57,
+    1.59
+   ],
+   "/roberta/encoder/layer.2/output/dense/MatMul": [
+    128.96,
+    1.94
+   ]
+  }
+ },
+ "pairs": 182
+}

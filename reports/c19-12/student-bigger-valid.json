@@ -1,0 +1,97 @@
+{
+ "a05-t2 (6 층, epoch 4, 지난번)": {
+  "dialogue": {
+   "pairs": 508,
+   "accuracy": 0.8701,
+   "max_prob": 0.8537,
+   "high_pairs": 0,
+   "high_precision": null,
+   "high_wrong": 0
+  },
+  "all": {
+   "pairs": 873,
+   "accuracy": 0.827,
+   "max_prob": 0.8554,
+   "high_pairs": 0,
+   "high_precision": null,
+   "high_wrong": 0
+  },
+  "file": "student-valid-probs-a05-t2-probs.json"
+ },
+ "(가) 6 층, epoch 10": {
+  "dialogue": {
+   "pairs": 508,
+   "accuracy": 0.9252,
+   "max_prob": 0.9646,
+   "high_pairs": 87,
+   "high_precision": 0.954,
+   "high_wrong": 4
+  },
+  "all": {
+   "pairs": 873,
+   "accuracy": 0.8786,
+   "max_prob": 0.9653,
+   "high_pairs": 177,
+   "high_precision": 0.887,
+   "high_wrong": 20
+  },
+  "file": "student-valid-probs-l6-e10-probs.json"
+ },
+ "(나) 12 층, epoch 4": {
+  "dialogue": {
+   "pairs": 508,
+   "accuracy": 0.8602,
+   "max_prob": 0.7991,
+   "high_pairs": 0,
+   "high_precision": null,
+   "high_wrong": 0
+  },
+  "all": {
+   "pairs": 873,
+   "accuracy": 0.8259,
+   "max_prob": 0.7994,
+   "high_pairs": 0,
+   "high_precision": null,
+   "high_wrong": 0
+  },
+  "file": "student-valid-probs-l12-e4-probs.json"
+ },
+ "(나) 12 층, epoch 10": {
+  "dialogue": {
+   "pairs": 508,
+   "accuracy": 0.9213,
+   "max_prob": 0.9544,
+   "high_pairs": 77,
+   "high_precision": 0.961,
+   "high_wrong": 3
+  },
+  "all": {
+   "pairs": 873,
+   "accuracy": 0.874,
+   "max_prob": 0.9548,
+   "high_pairs": 164,
+   "high_precision": 0.9024,
+   "high_wrong": 16
+  },
+  "file": "student-valid-probs-l12-e10-probs.json"
+ },
+ "선생": {
+  "dialogue": {
+   "pairs": 508,
+   "accuracy": 0.9213,
+   "max_prob": 0.9973,
+   "high_pairs": 83,
+   "high_precision": 0.8916,
+   "high_wrong": 9
+  },
+  "all": {
+   "pairs": 873,
+   "accuracy": 0.8683,
+   "max_prob": 0.9973,
+   "high_pairs": 186,
+   "high_precision": 0.8172,
+   "high_wrong": 34
+  },
+  "file": "teacher-oof.json"
+ }
+}
