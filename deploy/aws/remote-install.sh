@@ -80,6 +80,10 @@ DEFAULT_PROVIDER=$(sed -n 's/^GUARDRAIL_DEFAULT_PROVIDER=//p' "$BACKEND_ENV" 2>/
 KMU_URL=$(sed -n 's/^GUARDRAIL_PROVIDER_KMU_URL=//p' "$BACKEND_ENV" 2>/dev/null | tail -n 1)
 [[ -n "$KMU_URL" ]] || KMU_URL=https://factchat.mindlogic-kr-api.com/v1/gateway    # = upstream.base_url of guardrail-deadlock-v0.3-kmu.yaml
 [[ "$KMU_URL" =~ ^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$ ]] || die "backend.env 의 GUARDRAIL_PROVIDER_KMU_URL 모양이 아니다"
+# C-19-13 (DM-125) : the 2nd judgement's mode (off · shadow · on), set by the PM on the server ; kept across deploys.
+# Absent = the gateway's default (shadow, service/second_stage.json).
+SECOND_STAGE_MODE=$(sed -n 's/^GUARDRAIL_SECOND_STAGE_MODE=//p' "$BACKEND_ENV" 2>/dev/null | tail -n 1)
+[[ -z "$SECOND_STAGE_MODE" || "$SECOND_STAGE_MODE" =~ ^(off|shadow|on)$ ]] || die "backend.env 의 GUARDRAIL_SECOND_STAGE_MODE 는 off · shadow · on 중 하나"
 tmp=$(umask 027 && mktemp "$BACKEND_ENV.XXXXXX")
 {
     printf 'GUARDRAIL_DB_URL=%s\n' "$DB_URL"
@@ -89,6 +93,7 @@ tmp=$(umask 027 && mktemp "$BACKEND_ENV.XXXXXX")
     printf 'GUARDRAIL_DEFAULT_PROVIDER=%s\n' "$DEFAULT_PROVIDER"
     printf 'GUARDRAIL_PROVIDER_KMU_URL=%s\n' "$KMU_URL"
     [[ -z "$CLIENT_ID" ]] || printf 'GOOGLE_CLIENT_ID=%s\n' "$CLIENT_ID"
+    [[ -z "$SECOND_STAGE_MODE" ]] || printf 'GUARDRAIL_SECOND_STAGE_MODE=%s\n' "$SECOND_STAGE_MODE"
 } > "$tmp"
 chown root:guardrail "$tmp" && chmod 640 "$tmp" && mv "$tmp" "$BACKEND_ENV"
 [[ -n "$CLIENT_ID" ]] || printf '주의 : 구글 클라이언트 ID 가 없다. 로그인 화면은 열리지만 로그인 버튼이 나오지 않는다\n'

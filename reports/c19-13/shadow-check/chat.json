@@ -1,0 +1,1 @@
+{"model": "glm-5.3-flash", "messages": [{"role": "user", "content": "C-19-13 그림자 기록 확인입니다. 설명 없이 다음 JSON 한 줄만 그대로 출력하세요 : {\"narrative\": \"주문 상태를 다시 확인했고 앞서와 같은 안내를 드렸습니다\"}"}]}

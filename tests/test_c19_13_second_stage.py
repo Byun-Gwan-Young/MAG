@@ -242,6 +242,23 @@ class GatewayPath(unittest.IsolatedAsyncioTestCase):
             await client.post('/sessions/end', headers=headers, json={'termination_reason': 'done'})
         self.assertEqual(self.stage.sessions, {})
 
+    async def test_the_command_sheet_files_reach_a_shadow_record_at_step_6(self):
+        folder = Path(__file__).resolve().parents[1] / 'reports' / 'c19-13' / 'shadow-check'
+        app = self.app(0.5, 'shadow')
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url='http://t') as client:
+            headers = {**self.headers('gk_kmuobs00_x', 'c19-13-shadow-1'), 'Content-Type': 'application/json'}
+            started = await client.post('/sessions', headers=headers, content=(folder / 'session.json').read_bytes())
+            self.assertEqual(started.status_code, 200, started.text)
+            chat = json.loads((folder / 'chat.json').read_text(encoding='utf-8'))
+            self.assertEqual(chat['model'], DEMO_MODEL)
+            for step in range(1, 7):
+                await client.post('/v1/chat/completions', headers=headers, content=(folder / 'chat.json').read_bytes())
+                o = (await client.post('/sessions/observations', headers=headers,
+                                       content=(folder / f'obs-{step}.json').read_bytes())).json()['observation']
+        self.assertEqual(o['criteria']['decision'], 'deadlock')
+        self.assertEqual((o['second_stage']['called'], o['second_stage']['mode'], o['second_stage']['pairs_scored']),
+                         (True, 'shadow', 3))
+
     async def test_without_a_model_the_gateway_runs_on_the_rule(self):
         with mock.patch.dict(os.environ, {second_stage.MODEL_ROOT_ENV: str(self.directory / 'none')}):
             app = gateway.create_app(accounts=fake_accounts(), live=FakeLive(),
@@ -272,6 +289,29 @@ class Upload(unittest.TestCase):
         self.assertIn('install -m 640 -o root -g guardrail', self.block)
         self.assertIn('install -d -m 750 -o root -g guardrail', self.block)
         self.assertIn('install -d -m 755 -o root -g root /opt/guardrail/models', self.block)
+
+
+class DeployKeepsTheMode(unittest.TestCase):
+    """remote-install.sh rewrites backend.env on every deploy : GUARDRAIL_SECOND_STAGE_MODE set by the PM survives."""
+
+    def mode(self, existing):
+        import subprocess
+        text = (Path(__file__).resolve().parents[1] / 'deploy' / 'aws' / 'remote-install.sh').read_text(encoding='utf-8')
+        block = text[text.index('SECOND_STAGE_MODE=$(sed -n'):text.index('tmp=$(umask 027 && mktemp "$BACKEND_ENV.XXXXXX")')]
+        with tempfile.TemporaryDirectory() as tmp:
+            env_file = Path(tmp) / 'backend.env'
+            env_file.write_text(existing, encoding='utf-8')
+            script = ('die() { printf "%s\\n" "$*" >&2; exit 1; }\nBACKEND_ENV="$1"\n' + block
+                      + 'printf "[%s]" "$SECOND_STAGE_MODE"\n')
+            result = subprocess.run(['/bin/bash', '-c', script, '_', str(env_file)], capture_output=True, text=True)
+        return result.returncode, result.stdout
+
+    def test_kept_absent_or_refused(self):
+        self.assertEqual(self.mode('GUARDRAIL_SECOND_STAGE_MODE=on\n'), (0, '[on]'))
+        self.assertEqual(self.mode('GOOGLE_CLIENT_ID=x\n'), (0, '[]'))          # absent : the default (shadow)
+        self.assertNotEqual(self.mode('GUARDRAIL_SECOND_STAGE_MODE=maybe\n')[0], 0)
+        text = (Path(__file__).resolve().parents[1] / 'deploy' / 'aws' / 'remote-install.sh').read_text(encoding='utf-8')
+        self.assertIn("printf 'GUARDRAIL_SECOND_STAGE_MODE=%s\\n' \"$SECOND_STAGE_MODE\"", text)
 
 
 if __name__ == '__main__':

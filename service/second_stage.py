@@ -247,3 +247,46 @@ def basis_line(record):
     if record.get('would_cancel'):
         return f'2 차 판정 : 진전 확률 {p:.2f} → 그림자 모드라 STOP 유지, 켜져 있었다면 취소'
     return f'2 차 판정 : 진전 확률 {p:.2f} → 기준 {record.get("threshold", 0.9)} 미만이라 STOP 유지'
+
+
+def main(argv=None):
+    """On the server (PM command sheet) :
+      python -B -m service.second_stage status        the model check as the gateway does it (no model load if off)
+      python -B -m service.second_stage bench [--runs N]
+                                                      load once, score a 224-token pair N times (2 threads, batch 1) :
+                                                      p50 · p99 ms and the process's resident memory before / after
+    """
+    import argparse
+    import statistics
+    ap = argparse.ArgumentParser(description='C-19-13 2nd judgement : status · bench')
+    ap.add_argument('command', choices=['status', 'bench'])
+    ap.add_argument('--runs', type=int, default=200)
+    a = ap.parse_args(argv)
+
+    def rss_mb():
+        try:
+            return round(int(Path('/proc/self/status').read_text().split('VmRSS:')[1].split()[0]) / 1024, 1)
+        except (OSError, IndexError, ValueError):
+            return None
+    before = rss_mb()
+    stage = SecondStage(mode='shadow' if a.command == 'bench' else None)
+    out = {'status': stage.status(), 'rss_mb_before_load': before, 'rss_mb_after_load': rss_mb()}
+    if a.command == 'bench' and stage.active:
+        text = '진전 ' * 150
+        times = []
+        for k in range(a.runs + 10):
+            t = time.perf_counter()
+            stage.scorer(text, text)
+            if k >= 10:
+                times.append((time.perf_counter() - t) * 1000)
+        times.sort()
+        out['score_ms'] = {'runs': a.runs, 'p50': round(statistics.median(times), 2),
+                           'p99': round(times[min(len(times) - 1, int(0.99 * len(times)))], 2),
+                           'tokens': len(stage.scorer.tok.encode(text, text).ids), 'threads': 2, 'batch': 1}
+        out['rss_mb_after_runs'] = rss_mb()
+    print(json.dumps(out, ensure_ascii=False, indent=1))
+    return 0
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())
