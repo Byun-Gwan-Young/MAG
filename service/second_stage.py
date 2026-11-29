@@ -84,30 +84,78 @@ def sha256_file(path):
     return h.hexdigest()
 
 
+# XLM-R ids from SentencePiece ids (transformers' XLMRobertaTokenizer) : <s> 0, <pad> 1, </s> 2, <unk> 3, the piece ids
+# shifted by one (SentencePiece's own <unk>, id 0, is 3), <mask> 250001. Literal special tokens in the text are split
+# out first, as tokenizer.json does (its added tokens are not normalized).
+SPECIAL_IDS = {'<s>': 0, '<pad>': 1, '</s>': 2, '<unk>': 3, '<mask>': 250001}
+SPECIAL_SPLIT = re.compile('(' + '|'.join(re.escape(t) for t in SPECIAL_IDS) + ')')
+PAIR_ADDED = 4   # <s> A </s> </s> B </s>
+
+
+def longest_first(n1, n2, max_len):
+    """The kept lengths of a pair under tokenizers' LongestFirst truncation (tokenizers/src/utils/truncation.rs),
+    max_len counted without the added tokens : the longer side is cut first ; when both are too long, half each."""
+    if n1 + n2 <= max_len:
+        return n1, n2
+    swap = n1 > n2
+    a, b = (n2, n1) if swap else (n1, n2)
+    b = a if a > max_len else max(a, max_len - a)
+    if a + b > max_len:
+        a = max_len // 2
+        b = a + max_len % 2
+    return (b, a) if swap else (a, b)
+
+
+class SentencePieceTokenizer:
+    """XLM-R pair encoding from sentencepiece.bpe.model (C-19-13, DM-126) : the same ids, attention mask and type ids
+    as the run's tokenizer.json with tokenizers (checked on the 1055 training pairs, reports/c19-13/tokenizer-
+    sentencepiece.json) in about a fifth of its memory (the 250002-piece tokenizer.json stays resident at ~280 MB)."""
+
+    def __init__(self, model_path, max_len=224, processor=None):
+        if processor is None:
+            import sentencepiece
+            processor = sentencepiece.SentencePieceProcessor(model_file=str(model_path))
+        self.sp = processor
+        self.max_len = max_len
+
+    def ids(self, text):
+        out = []
+        for part in SPECIAL_SPLIT.split(text):
+            if part in SPECIAL_IDS:
+                out.append(SPECIAL_IDS[part])
+            elif part:
+                out.extend(i + 1 if i else 3 for i in self.sp.encode(part))
+        return out
+
+    def encode(self, first, second):
+        """(input_ids, attention_mask, token_type_ids) of <s> first </s></s> second </s>, at most max_len tokens."""
+        a, b = self.ids(first), self.ids(second)
+        n1, n2 = longest_first(len(a), len(b), self.max_len - PAIR_ADDED)
+        ids = [0] + a[:n1] + [2, 2] + b[:n2] + [2]
+        return ids, [1] * len(ids), [0] * len(ids)
+
+
 class OnnxScorer:
-    """P(진전) of (current, previous) with ONNX Runtime and a tokenizer.json (no transformers) : 2 threads, batch 1,
-    truncated to max_len tokens (longest first), as in training (tools/ce_train.py encode)."""
+    """P(진전) of (current, previous) with ONNX Runtime and SentencePiece (no transformers, no tokenizers) : 2 threads,
+    batch 1, truncated to max_len tokens (longest first), as in training (tools/ce_train.py encode)."""
 
     def __init__(self, model_path, tokenizer_path, max_len=224, threads=2):
         import numpy as np
         import onnxruntime as ort
-        from tokenizers import Tokenizer
         self.np = np
         opts = ort.SessionOptions()
         opts.intra_op_num_threads = threads
         opts.inter_op_num_threads = 1
         self.session = ort.InferenceSession(str(model_path), opts, providers=['CPUExecutionProvider'])
         self.inputs = {i.name for i in self.session.get_inputs()}
-        self.tok = Tokenizer.from_file(str(tokenizer_path))
-        self.tok.no_padding()
-        self.tok.enable_truncation(max_len, strategy='longest_first')
+        self.tok = SentencePieceTokenizer(tokenizer_path, max_len)
 
     def __call__(self, current, previous):
         np = self.np
-        enc = self.tok.encode(current, previous)
-        feed = {'input_ids': np.array([enc.ids], dtype=np.int64),
-                'attention_mask': np.array([enc.attention_mask], dtype=np.int64),
-                'token_type_ids': np.array([enc.type_ids], dtype=np.int64)}
+        ids, mask, types = self.tok.encode(current, previous)
+        feed = {'input_ids': np.array([ids], dtype=np.int64),
+                'attention_mask': np.array([mask], dtype=np.int64),
+                'token_type_ids': np.array([types], dtype=np.int64)}
         logits = self.session.run(None, {k: v for k, v in feed.items() if k in self.inputs})[0][0]
         z = float(logits[0]) if len(logits) == 1 else float(logits[1] - logits[0])
         return 1 / (1 + math.exp(-z))
@@ -282,7 +330,7 @@ def main(argv=None):
         times.sort()
         out['score_ms'] = {'runs': a.runs, 'p50': round(statistics.median(times), 2),
                            'p99': round(times[min(len(times) - 1, int(0.99 * len(times)))], 2),
-                           'tokens': len(stage.scorer.tok.encode(text, text).ids), 'threads': 2, 'batch': 1}
+                           'tokens': len(stage.scorer.tok.encode(text, text)[0]), 'threads': 2, 'batch': 1}
         out['rss_mb_after_runs'] = rss_mb()
     print(json.dumps(out, ensure_ascii=False, indent=1))
     return 0

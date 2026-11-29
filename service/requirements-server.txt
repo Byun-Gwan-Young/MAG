@@ -33,18 +33,12 @@ charset-normalizer==3.5.1
 python-multipart==0.0.32
 httpx==0.28.1
 httpcore==1.0.9
-# C-19-13 (DM-125) : the 2nd judgement in the gateway (service/second_stage.py) : ONNX Runtime and tokenizers
-# (tokenizer.json, no transformers), with the packages they need.
+# C-19-13 (DM-125) : the 2nd judgement in the gateway (service/second_stage.py) : ONNX Runtime and its packages.
+# DM-126 : the tokenizer is SentencePiece (sentencepiece.bpe.model, no packages of its own) in place of tokenizers and
+# the huggingface-hub packages it pulled in (resident ~60 MB instead of ~280 MB, reports/c19-13/tokenizer-sentencepiece.json).
 onnxruntime==1.29.0
 flatbuffers==25.12.19
 numpy==2.5.2
 packaging==26.3
 protobuf==5.29.6
-tokenizers==0.23.3
-huggingface-hub==2.5.0
-filelock==4.3.2
-fsspec==2026.9.0
-hf-xet==1.8.0
-tqdm==4.70.1
-httpx2==2.12.0
-httpcore2==2.12.0
+sentencepiece==0.2.3

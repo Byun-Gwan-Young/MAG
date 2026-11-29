@@ -5,12 +5,12 @@
       [--out reports/c19-13/replay-check.json]
 
 For each replay session (demo 67 + nc 39) the recorded session.json (runs/demo/<id>/) is fed step by step, in order, to
-service.second_stage.SecondStage — the gateway's own code, with the real ONNX model and tokenizer.json — as the
+service.second_stage.SecondStage — the gateway's own code, with the real ONNX model and its SentencePiece tokenizer (DM-126) — as the
 gateway would see it (each observation with its rule criteria and the LLM turns so far). Reported : cancels and
 sessions with a cancel (to compare with tools/ce_replay.py's line for the same model), whether each step's utterance
 taken from the LLM turn equals the training pairs' utterance (steps.json, tools/extract_pairs.py), whether the
 dialogue test (no artifact observed) agrees with the replay's task list, and how far the probabilities are from the
-replay scores file (tokenizers vs transformers). Also the variant that scores only the STOP step's role. Numbers only.
+replay scores file (scored with transformers). Also the variant that scores only the STOP step's role. Numbers only.
 """
 import argparse
 import json

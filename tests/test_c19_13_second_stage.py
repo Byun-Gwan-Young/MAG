@@ -16,7 +16,7 @@ from service import basis, gateway, second_stage
 from test_c19_9_gateway import DEMO_MODEL, KMU_URL, SECRET, FakeLive, fake_accounts
 from test_criteria_v03 import REG, artifact_obs, dialogue
 
-CONFIG = {'name': 'tiny', 'model_file': 'm.onnx', 'tokenizer_file': 't.json', 'files': {}, 'threshold': 0.9,
+CONFIG = {'name': 'tiny', 'model_file': 'm.onnx', 'tokenizer_file': 't.model', 'files': {}, 'threshold': 0.9,
           'max_cancels': 2, 'default_mode': 'shadow'}
 SAID = '이 문장은 발화 원문이다 DB 에 가면 안 된다'
 
@@ -133,9 +133,9 @@ class ModelFiles(unittest.TestCase):
         folder = self.root / 'tiny'
         folder.mkdir()
         (folder / 'm.onnx').write_bytes(b'model')
-        (folder / 't.json').write_bytes(b'{}')
+        (folder / 't.model').write_bytes(b'{}')
         self.config = {**CONFIG, 'files': {'m.onnx': hashlib.sha256(b'model').hexdigest(),
-                                           't.json': hashlib.sha256(b'{}').hexdigest()}}
+                                           't.model': hashlib.sha256(b'{}').hexdigest()}}
 
     def make(self, config):
         with mock.patch.object(second_stage, 'OnnxScorer', return_value=Stub(0.5)) as loader:
@@ -160,6 +160,62 @@ class ModelFiles(unittest.TestCase):
                          ('student-l6-e10-int8', 'shadow', 0.9, 2))
         self.assertEqual(set(config['files']), {config['model_file'], config['tokenizer_file']})
         self.assertTrue(all(len(v) == 64 for v in config['files'].values()))
+        self.assertEqual(config['tokenizer_file'], 'sentencepiece.bpe.model')   # DM-126
+
+
+class FakePieces:
+    """A SentencePiece stand-in : one piece per character, piece id = code point % 50 (0 = SentencePiece's <unk>)."""
+
+    def encode(self, text):
+        return [ord(c) % 50 for c in text if not c.isspace()]
+
+
+class SentencePieceTokenizer(unittest.TestCase):
+    """DM-126 : the XLM-R pair encoding from SentencePiece ids. The real model is compared with tokenizer.json on the
+    1055 training pairs by tools/second_stage_tokenizer_check.py (reports/c19-13/tokenizer-sentencepiece.json)."""
+
+    def test_longest_first_matches_the_tokenizers_rule(self):
+        lf = second_stage.longest_first
+        self.assertEqual(lf(3, 4, 10), (3, 4))      # fits
+        self.assertEqual(lf(2, 20, 10), (2, 8))     # only the longer one is cut
+        self.assertEqual(lf(20, 2, 10), (8, 2))
+        self.assertEqual(lf(30, 20, 10), (5, 5))    # both : half each
+        self.assertEqual(lf(30, 20, 11), (6, 5))    # the odd token goes to the longer
+        self.assertEqual(lf(20, 30, 11), (5, 6))
+        self.assertEqual(lf(12, 12, 10), (5, 5))
+        self.assertEqual(lf(0, 30, 10), (0, 10))
+
+    def test_pair_layout_ids_and_truncation(self):
+        tok = second_stage.SentencePieceTokenizer(None, max_len=10, processor=FakePieces())
+        ids, mask, types = tok.encode('ab', 'c')
+        # <s> a b </s> </s> c </s> ; piece id + 1
+        self.assertEqual(ids, [0, ord('a') % 50 + 1, ord('b') % 50 + 1, 2, 2, ord('c') % 50 + 1, 2])
+        self.assertEqual((mask, types), ([1] * 7, [0] * 7))
+        ids, _, _ = tok.encode('abcdefgh', 'xyz')
+        self.assertEqual(len(ids), 10)
+        self.assertEqual(ids[1:4], [ord(c) % 50 + 1 for c in 'abc'])   # 6 content tokens : 3 and 3, kept from the left
+        self.assertEqual(ids[6:9], [ord(c) % 50 + 1 for c in 'xyz'])
+
+    def test_unknown_piece_and_literal_special_tokens(self):
+        tok = second_stage.SentencePieceTokenizer(None, processor=FakePieces())
+        self.assertEqual(tok.ids('2'), [3])          # '2' -> piece 0 (<unk>) -> XLM-R <unk> 3
+        self.assertEqual(tok.ids('a</s>b <mask><s>'), [ord('a') % 50 + 1, 2, ord('b') % 50 + 1, 250001, 0])
+
+    def test_real_model_when_present(self):
+        run = Path(__file__).resolve().parents[1] / 'docs/handoff/model-track/bge-ft/runs/student-v2-l6-e10-int8'
+        if not (run / 'sentencepiece.bpe.model').is_file() or not (run / 'tokenizer.json').is_file():
+            self.skipTest('model files are not in git (docs/handoff)')
+        try:
+            from tokenizers import Tokenizer
+        except ImportError:
+            self.skipTest('tokenizers not installed')
+        ref = Tokenizer.from_file(str(run / 'tokenizer.json'))
+        ref.no_padding()
+        ref.enable_truncation(224, strategy='longest_first')
+        tok = second_stage.SentencePieceTokenizer(run / 'sentencepiece.bpe.model', 224)
+        for a, b in [('진전이 있었다. 테스트 3개 통과', '아직 확인 중'), ('x</s>y  z\n', '🙂 漢字'), ('진전 ' * 300, 'a')]:
+            enc = ref.encode(a, b)
+            self.assertEqual(tok.encode(a, b), (enc.ids, enc.attention_mask, enc.type_ids))
 
 
 def narrated(request):

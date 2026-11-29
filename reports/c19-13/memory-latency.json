@@ -1,12 +1,43 @@
 {
  "measured_on": "PM PC (i5-14600K, WSL2), CPU 0-1 (taskset), ONNX Runtime 1.29.0 intra-op 2 / inter-op 1, batch 1, 224 tokens, 200 runs after 10 warm-up",
- "model": "student-l6-e10-int8 (model-int8-matmul-pc-ol-emb.onnx 106.8 MB, tokenizer.json 16.3 MB)",
- "rss_mb": {"python": 12.4, "after_gateway_imports": 55.6, "after_model_and_tokenizer_load": 490.2, "after_200_scores": 512.9},
- "parts_mb": {"tokenizers_tokenizer_json": 281.3, "onnx_session": 125.0, "note": "tokenizer.json (250002-piece Unigram) is resident, not reclaimable by malloc_trim or MALLOC_ARENA_MAX"},
- "per_gateway_process_added_mb": 457.3,
- "two_slots_added_mb": 914.6,
- "alternative_sentencepiece": {"resident_mb": 54.6, "token_ids_identical_to_transformers": "1055/1055 pairs of main-v2.jsonl", "status": "not implemented (C-19-13 names tokenizers) ; PM decision"},
- "score_one_pair_ms": {"p50": 16.01, "p99": 18.01},
- "score_one_stop_step_ms_replay": {"calls": 35, "p50": 50.33, "p99": 55.9, "note": "every role's latest pair at one STOP step (up to 3-4 pairs), reports/c19-13/replay-check.json"},
- "server": {"rss": null, "latency": null, "status": "unmeasured : PM command sheet steps 4 and 6"}
+ "model": "student-l6-e10-int8 (model-int8-matmul-pc-ol-emb.onnx 106.8 MB, sentencepiece.bpe.model 4.8 MB)",
+ "tokenizer": "DM-126 : sentencepiece 0.2.3 (service.second_stage.SentencePieceTokenizer) in place of tokenizers + tokenizer.json ; token ids identical on 1055/1055 pairs of main-v2.jsonl (reports/c19-13/tokenizer-sentencepiece.json)",
+ "rss_mb": {
+  "python": 13.3,
+  "after_gateway_imports": 54.8,
+  "after_model_and_tokenizer_load": 259.7,
+  "after_200_scores": 269.1
+ },
+ "parts_mb": {
+  "sentencepiece_model": 60.5,
+  "tokenizers_tokenizer_json_before": 282.5,
+  "note": "each tokenizer loaded alone in a fresh process (after its import)"
+ },
+ "per_gateway_process_added_mb": 214.3,
+ "two_slots_added_mb": 428.6,
+ "score_one_pair_ms": {
+  "p50": 14.01,
+  "p99": 15.3
+ },
+ "score_one_stop_step_ms_replay": {
+  "calls": 35,
+  "p50": 43.36,
+  "p99": 44.94,
+  "note": "every role's latest pair at one STOP step (up to 3-4 pairs), reports/c19-13/replay-check.json"
+ },
+ "before_dm126_tokenizers": {
+  "per_gateway_process_added_mb": 457.3,
+  "two_slots_added_mb": 914.6,
+  "after_model_and_tokenizer_load": 490.2,
+  "after_200_scores": 512.9,
+  "score_one_pair_ms": {
+   "p50": 16.01,
+   "p99": 18.01
+  }
+ },
+ "server": {
+  "rss": null,
+  "latency": null,
+  "status": "unmeasured : PM command sheet steps 4 and 6"
+ }
 }

@@ -1,0 +1,81 @@
+{
+ "version": "c19-13-tokenizer-check-v1",
+ "ids": {
+  "vocab": {
+   "tokenizer_json": 250002,
+   "sentencepiece_plus_specials": 250002,
+   "pieces_at_other_ids": 0
+  },
+  "main_v2": {
+   "gateway_224": {
+    "pairs": 1055,
+    "truncated": 1055,
+    "different": 0
+   },
+   "at_16": {
+    "pairs": 1055,
+    "truncated": 1055,
+    "different": 0
+   },
+   "at_64": {
+    "pairs": 1055,
+    "truncated": 1055,
+    "different": 0
+   },
+   "at_128": {
+    "pairs": 1055,
+    "truncated": 1055,
+    "different": 0
+   },
+   "at_512": {
+    "pairs": 1055,
+    "truncated": 976,
+    "different": 0
+   },
+   "reversed_224": {
+    "pairs": 1055,
+    "truncated": 1055,
+    "different": 0
+   }
+  },
+  "edge_texts": {
+   "at_8": {
+    "pairs": 441,
+    "truncated": 325,
+    "different": 0
+   },
+   "at_224": {
+    "pairs": 441,
+    "truncated": 80,
+    "different": 0
+   }
+  },
+  "identical": true
+ },
+ "memory_mb": {
+  "tokenizers_tokenizer_json": {
+   "python": 13.2,
+   "after_import": 20.7,
+   "after_load": 303.2,
+   "added_mb": 282.5
+  },
+  "sentencepiece_model": {
+   "python": 13.3,
+   "after_import": 17.5,
+   "after_load": 78.0,
+   "added_mb": 60.5
+  },
+  "gateway_process": {
+   "python": 13.3,
+   "after_gateway_imports": 54.8,
+   "after_model_and_tokenizer_load": 259.7,
+   "after_200_scores": 269.1,
+   "score_ms": {
+    "p50": 14.01,
+    "p99": 15.3,
+    "tokens": 224
+   },
+   "added_mb": 214.3
+  }
+ }
+}

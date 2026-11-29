@@ -58,6 +58,8 @@
 | [`ce_distill.py`](ce_distill.py) | 학생 (mMiniLMv2 6 층) 증류 : 정답 BCE + 선생 확률 (온도 KL 또는 MSE) | `reports/c19-12/pm-commands.md` ③ |
 | [`ce_int8.py`](ce_int8.py) | ONNX 내보내기 → 동적 INT8 → fp32 와 정확도 · 크기 · CPU 2 스레드 지연 비교 | `reports/c19-12/pm-commands.md` ③ |
 | [`ce_replay.py`](ce_replay.py) | 2 차 판정 재생 (데모 67 + 비코딩) : 규칙만 / 사람 라벨 / 모델 예측 | `venv/bin/python -B tools/ce_replay.py run` |
+| [`second_stage_replay.py`](second_stage_replay.py) | C-19-13 : 게이트웨이의 2 차 판정 경로 (`service/second_stage.py`) 로 재생 106 세션 — `ce_replay.py` 와 같은 결과인지 | `reports/c19-13/pm-commands.md` ① |
+| [`second_stage_tokenizer_check.py`](second_stage_tokenizer_check.py) | DM-126 : SentencePiece 토크나이저가 tokenizer.json 과 같은 토큰 id 인지 (1055 쌍 · 길이별 · 경계 문장) 와 메모리 | `reports/c19-13/pm-commands.md` ① |
 | [`ce_common.py`](ce_common.py) | 위 도구가 함께 쓰는 쌍 ID · κ · 단어 겹침 규칙 (모듈) | 다른 도구가 가져다 씀 |
 
 ## probe (사용자가 실행, 외부 호출)

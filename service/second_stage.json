@@ -1,13 +1,13 @@
 {
  "version": "second-stage-config-v1",
- "note": "C-19-13 (DM-125) : the 2nd judgement model. Files live in /opt/guardrail/models/<name>/ (deploy/aws/remote.sh model-upload), never in git or the bundle.",
+ "note": "C-19-13 (DM-125) : the 2nd judgement model. Files live in /opt/guardrail/models/<name>/ (deploy/aws/remote.sh model-upload), never in git or the bundle. DM-126 : the tokenizer is the SentencePiece model (sentencepiece.bpe.model, the same ids as tokenizer.json, reports/c19-13/tokenizer-sentencepiece.json).",
  "name": "student-l6-e10-int8",
  "source": "C-19-12 runs/student-v2-l6-e10-int8 (6 layers, alpha 0.5, T 2, epoch 10 ; INT8 matmul-pc-ol-emb ; reports/c19-12/int8-l6-e10.json)",
  "model_file": "model-int8-matmul-pc-ol-emb.onnx",
- "tokenizer_file": "tokenizer.json",
+ "tokenizer_file": "sentencepiece.bpe.model",
  "files": {
   "model-int8-matmul-pc-ol-emb.onnx": "f9f1bb0647532c6829681e7ed87d333f938db993dec1ce889137a0bc14e74e19",
-  "tokenizer.json": "e113f3b688ff369b4f7c98b41cd52bd67ccfe86e2b0ff1b50ac5e252e579cc10"
+  "sentencepiece.bpe.model": "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865"
  },
  "default_mode": "shadow",
  "threshold": 0.9,

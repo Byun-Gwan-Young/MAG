@@ -29,8 +29,8 @@
  },
  "scoring_ms_per_call": {
   "calls": 35,
-  "p50": 50.33,
-  "p99": 55.9,
+  "p50": 43.36,
+  "p99": 44.94,
   "note": "all roles of one STOP step, this PC"
  },
  "model": "student-l6-e10-int8"
