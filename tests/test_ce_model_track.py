@@ -222,6 +222,14 @@ class TinyModelTest(unittest.TestCase):
             self.assertEqual(len(student['log']), 1)
             self.assertTrue(student['log'][0]['loss'] == student['log'][0]['loss'])  # not NaN
 
+    def test_bf16_autocast_one_epoch(self):
+        rows = fake_rows(sessions=10)
+        trained = ce_train.train_model(rows, self.cfg(bf16=True), teacher=None)
+        self.assertTrue(trained['log'][0]['loss'] == trained['log'][0]['loss'])  # not NaN
+        self.assertTrue(all(p.dtype == __import__('torch').float32 for p in trained['model'].parameters()))
+        probs = ce_train.predict(trained, rows[:5])
+        self.assertTrue(all(0.0 <= p <= 1.0 for p in probs))
+
     def test_soft_loss_is_zero_when_student_matches_teacher(self):
         import torch
         z = torch.tensor([0.3, -1.2])

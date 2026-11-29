@@ -9,12 +9,15 @@ Run with the model-track venv (torch + transformers), from the repository root, 
   --eval oof     out-of-fold P(진전) for every train pair (each fold by a model that did not train on it) -> the
                  teacher probabilities for distillation (tools/ce_distill.py). No test pair is read.
   --train-domain all | dialogue   dialogue = train on CS · MR · LR pairs only (the 2nd judgement runs on these only)
+  --save_probs   valid : also write the held-out P(진전) of every scored pair (input of tools/ce_calibrate.py)
+  --bf16         bf16 autocast for the training forward pass (weights, gradients, optimizer and scoring stay fp32)
 
 Writes <out>/result-<eval>.json : accuracy overall / by domain / dialogue, the word-overlap rule fitted on the same
 training pairs and scored on the same pairs, latency (device and CPU 2 threads, batch 1). Never prints utterances.
 Labels : 1 = 진전, 0 = 같은 주장 반복. Input : (current, previous) utterance, truncated to --max_len tokens.
 """
 import argparse
+import contextlib
 import json
 import math
 import random
@@ -164,6 +167,8 @@ def train_model(train, cfg, teacher=None):
         model.config.use_cache = False
     model.to(dev)
     alpha = cfg.get('alpha', 0.0) if teacher else 0.0
+    autocast = ((lambda: torch.autocast(device_type=dev.type, dtype=torch.bfloat16)) if cfg.get('bf16')
+                else contextlib.nullcontext)
     opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=cfg['lr'], weight_decay=0.01)
     steps = max(1, math.ceil(len(train) / (cfg['bs'] * cfg['accum'])) * cfg['epochs'])
     sch = get_linear_schedule_with_warmup(opt, int(0.1 * steps), steps)
@@ -176,7 +181,9 @@ def train_model(train, cfg, teacher=None):
             b = order[i:i + cfg['bs']]
             enc = {k: v.to(dev) for k, v in encode(tok, b, cfg['max_len']).items()}
             y = torch.tensor([float(r['label']) for r in b], device=dev)
-            z = logit_progress(model, model(**enc).logits)
+            with autocast():
+                z = logit_progress(model, model(**enc).logits)
+            z = z.float()
             loss = torch.nn.functional.binary_cross_entropy_with_logits(z, y)
             if alpha:
                 has = [k for k, r in enumerate(b) if r['pair_id'] in teacher]
@@ -270,7 +277,7 @@ class Scorer:
 
 def config(a):
     return {k: getattr(a, k) for k in ('model', 'epochs', 'lr', 'bs', 'accum', 'max_len', 'seed', 'device',
-                                       'freeze_layers', 'freeze_embeddings')} | {'checkpointing': not a.no_checkpointing}
+                                       'freeze_layers', 'freeze_embeddings', 'bf16')} | {'checkpointing': not a.no_checkpointing}
 
 
 def add_common(ap, model, out):
@@ -290,7 +297,10 @@ def add_common(ap, model, out):
     ap.add_argument('--freeze_embeddings', action='store_true')
     ap.add_argument('--device', choices=['auto', 'cpu', 'mps', 'cuda'], default='auto')
     ap.add_argument('--no_checkpointing', action='store_true')
+    ap.add_argument('--bf16', action='store_true', help='bf16 autocast in training (CUDA); weights stay fp32')
     ap.add_argument('--tag', default='', help='suffix of the result file name')
+    ap.add_argument('--save_probs', action='store_true',
+                    help='valid : also write <kind>-valid-probs<tag>.json (pair_id -> out-of-fold P(진전); no text)')
 
 
 def rel(value):
@@ -313,12 +323,14 @@ def run(a, cfg, teacher=None, kind='teacher'):
         (out / f'{kind}-oof{suffix}.json').write_text(json.dumps({'probs': probs, **base}, indent=0), encoding='utf-8')
         print(json.dumps({'oof_pairs': len(probs)}))
         return base | {'oof_pairs': len(probs)}
-    results, folds, t0 = [], [], time.time()
+    results, folds, t0, held_probs = [], [], time.time(), {}
     for name, train, scored in select(rows, a.eval, a.fold, a.train_domain):
         assert not {r['session_id'] for r in train} & {r['session_id'] for r in scored}, 'session leak'
         print(f'{name} : train {len(train)} · scored {len(scored)}', flush=True)
         trained = train_model(train, cfg, teacher)
-        res = evaluate(train, scored, predict(trained, scored))
+        probs = predict(trained, scored)
+        res = evaluate(train, scored, probs)
+        held_probs.update({r['pair_id']: round(p, 6) for r, p in zip(scored, probs)})
         res['name'], res['train_pairs'], res['log'] = name, len(train), trained['log']
         folds.append(res)
         if a.eval == 'test':
@@ -329,6 +341,9 @@ def run(a, cfg, teacher=None, kind='teacher'):
     base['folds'] = folds
     if a.eval == 'valid':
         base['pooled'] = pool(folds)
+    if a.eval == 'valid' and getattr(a, 'save_probs', False):  # pair ids and probabilities only, no text
+        (out / f'{kind}-valid-probs{suffix}.json').write_text(json.dumps({'probs': held_probs, **base}, indent=0),
+                                                              encoding='utf-8')
     result = base
     (out / f'result-{a.eval}{suffix}.json').write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding='utf-8')
     print(json.dumps({k: v for k, v in result.items() if k not in ('settings', 'folds')} |
