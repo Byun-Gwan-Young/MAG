@@ -11,6 +11,8 @@
 #   deploy/aws/remote.sh allow-email EMAIL    add EMAIL to the sign-in list (used only if open sign-up is turned off)
 #   deploy/aws/remote.sh remove-email EMAIL   take EMAIL off the sign-in list
 #   deploy/aws/remote.sh allowed-emails       show the sign-in list
+#   deploy/aws/remote.sh model-upload FOLDER  C-19-13 : put the 2nd judgement model (service/second_stage.json) in
+#                                             /opt/guardrail/models/<name>/ ; checked by sha256 here and on the server
 set -euo pipefail
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 . "$SCRIPT_DIR/lib.sh"
@@ -51,6 +53,40 @@ case "${1:-}" in
         storage_cli "$1" "'$2'" ;;
     allowed-emails)
         storage_cli allowed-emails ;;
+    model-upload)
+        # C-19-13 (DM-125) : the model never goes into git or the bundle. The files named in service/second_stage.json
+        # are checked here against their sha256, sent to a temporary folder, installed root-owned and readable by the
+        # guardrail group only, checked again on the server, and only then put in place (the old copy is replaced).
+        folder="${2:-}"
+        [[ -n "$folder" && -d "$folder" ]] || die "모델 폴더가 없다 : ${folder:-없음}"
+        config="$SCRIPT_DIR/../../service/second_stage.json"
+        manifest=$(python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); print(c["name"]); [print(v, k) for k, v in sorted(c["files"].items())]' "$config") \
+            || die "service/second_stage.json 을 읽지 못했다"
+        name=$(printf '%s\n' "$manifest" | head -n 1)
+        sums=$(printf '%s\n' "$manifest" | tail -n +2)
+        [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]] || die "모델 이름 모양이 아니다 : $name"
+        files=()
+        while read -r digest file; do
+            [[ "$file" =~ ^[A-Za-z0-9._-]+$ ]] || die "파일 이름 모양이 아니다 : $file"
+            [[ -f "$folder/$file" ]] || die "폴더에 $file 이 없다"
+            local_sum=$(shasum -a 256 "$folder/$file" 2>/dev/null || sha256sum "$folder/$file")
+            [[ "${local_sum%% *}" == "$digest" ]] || die "$file 의 sha256 이 설정과 다르다 (다른 모델이거나 손상)"
+            files+=("$folder/$file")
+        done <<< "$sums"
+        say "보낼 모델 : $name (${#files[@]} 파일, sha256 일치)"
+        tmp=$(ssh "${SSH_OPTS[@]}" "$SSH_DEST" 'mktemp -d /tmp/guardrail-model.XXXXXX')
+        scp "${SSH_OPTS[@]}" "${files[@]}" "$SSH_DEST:$tmp/"
+        printf '%s\n' "$sums" | sed 's/ /  /' | ssh "${SSH_OPTS[@]}" "$SSH_DEST" "cat > $tmp/SHA256SUMS"
+        ssh "${SSH_OPTS[@]}" "$SSH_DEST" "sudo bash -euo pipefail -c '
+            install -d -m 755 -o root -g root /opt/guardrail/models
+            rm -rf /opt/guardrail/models/$name.new
+            install -d -m 750 -o root -g guardrail /opt/guardrail/models/$name.new
+            cd $tmp && sha256sum -c --quiet SHA256SUMS
+            for f in \$(cut -d\" \" -f3 SHA256SUMS); do install -m 640 -o root -g guardrail \"\$f\" /opt/guardrail/models/$name.new/; done
+            cd /opt/guardrail/models/$name.new && sha256sum -c --quiet $tmp/SHA256SUMS
+            rm -rf /opt/guardrail/models/$name && mv /opt/guardrail/models/$name.new /opt/guardrail/models/$name
+            rm -rf $tmp'" || die "서버에서 설치 · sha256 확인 실패 (설치된 모델은 그대로)"
+        say "설치됨 : /opt/guardrail/models/$name (root 소유, guardrail 읽기). 게이트웨이는 시작할 때 읽는다 — 명령서의 재시작 순서대로" ;;
     *)
-        sed -n '2,14p' "$0"; exit 2 ;;
+        sed -n '2,16p' "$0"; exit 2 ;;
 esac
