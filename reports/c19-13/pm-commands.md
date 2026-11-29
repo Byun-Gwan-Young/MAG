@@ -58,12 +58,19 @@ git push origin main
 
 GitHub Actions 가 테스트 → 묶음 → 배포한다. 이 배포는 **아직 모델이 서버에 없으므로 규칙만으로** 돈다 (`second_stage.reason = model_missing`). 정상이다.
 
-## ③ 모델 올리기 (관리자 키가 있는 컴퓨터 — 지금은 맥)
+## ③ 모델 올리기 (이 PC, 저장소 루트 `~/MAG`)
 
-이 PC 의 두 파일을 USB 로 맥에 옮긴다 (클라우드 · 메신저 금지) :
-`docs/handoff/model-track/bge-ft/runs/student-v2-l6-e10-int8/model-int8-matmul-pc-ol-emb.onnx` (약 107 MB) · `sentencepiece.bpe.model` (약 5 MB) → 맥의 `~/mag-model/student-l6-e10-int8/`. `tokenizer.json` 은 이제 필요 없다 (넣어 두어도 보내지 않는다).
+맥은 쓰지 않는다. 관리자 키는 이 PC 의 `~/.ssh/guardrail-pc` 이고, `deploy/aws/target.env` 의 `GUARDRAIL_SSH_KEY` 가 그것을 가리킨다 (`remote.sh` 가 읽는다). 모델은 이 PC 의 run 폴더에서 바로 서버로 보낸다 — USB · 클라우드 · 메신저로 옮기지 않는다. `model-upload` 는 `service/second_stage.json` 에 적힌 두 파일 (`model-int8-matmul-pc-ol-emb.onnx` 약 107 MB · `sentencepiece.bpe.model` 약 5 MB) 만 보낸다. 같은 폴더의 fp32 · `tokenizer.json` 등은 보내지 않는다.
 
-먼저 서버 메모리 여유 (맥, 저장소 루트) :
+먼저 이 PC 에서 두 파일이 설정과 같은지 (서버 접속 없음) :
+
+```
+sha256sum docs/handoff/model-track/bge-ft/runs/student-v2-l6-e10-int8/model-int8-matmul-pc-ol-emb.onnx docs/handoff/model-track/bge-ft/runs/student-v2-l6-e10-int8/sentencepiece.bpe.model
+```
+
+기대 : `f9f1bb06…` (onnx) · `cfc8146a…` (sentencepiece) — `service/second_stage.json` 의 `files` 와 같다.
+
+서버 메모리 여유 (이 PC 에서 서버 셸로) :
 
 ```
 deploy/aws/remote.sh ssh
@@ -73,15 +80,15 @@ deploy/aws/remote.sh ssh
 free -m
 ```
 
-`available` 이 **600 MB 이상** 이면 진행 (두 칸 × 215 MB + 여유). 모자라면 ⑦ 에서 `off` 로 두고 PM 결정으로 넘긴다. `exit` 로 나온다.
+`available` 이 **600 MB 이상** 이면 진행 (두 칸 × 215 MB + 여유). 모자라면 ⑦ 에서 `off` 로 두고 PM 결정으로 넘긴다. `exit` 로 이 PC 로 돌아온다.
 
 ```
-deploy/aws/remote.sh model-upload ~/mag-model/student-l6-e10-int8
+deploy/aws/remote.sh model-upload docs/handoff/model-track/bge-ft/runs/student-v2-l6-e10-int8
 ```
 
-기대 : `보낼 모델 : student-l6-e10-int8 (2 파일, sha256 일치)` → `설치됨 : /opt/guardrail/models/student-l6-e10-int8 …`. 맥에서 sha256 이 다르면 아무것도 보내지 않고 멈춘다.
+기대 : `보낼 모델 : student-l6-e10-int8 (2 파일, sha256 일치)` → `설치됨 : /opt/guardrail/models/student-l6-e10-int8 …`. 이 PC 에서 sha256 이 다르면 아무것도 보내지 않고 멈춘다. 서버에서도 한 번 더 맞춰 보고, 다르면 설치된 모델은 그대로 둔다.
 
-게이트웨이는 시작할 때 모델을 읽으므로 **쓰고 있는 칸의 게이트웨이를 다시 띄운다.** 다시 띄우면 그 칸에서 돌던 세션은 이어지지 않으므로 (409, 새 세션 키) 열린 세션이 0 일 때 한다 :
+게이트웨이는 시작할 때 모델을 읽으므로 **쓰고 있는 칸의 게이트웨이를 다시 띄운다.** 다시 띄우면 그 칸에서 돌던 세션은 이어지지 않으므로 (409, 새 세션 키) 열린 세션이 0 일 때 한다 (이 PC 에서 서버 셸로) :
 
 ```
 deploy/aws/remote.sh ssh
