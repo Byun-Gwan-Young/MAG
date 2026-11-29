@@ -1,0 +1,37 @@
+{
+ "sessions": 106,
+ "cancels": 26,
+ "sessions_with_cancel": 17,
+ "called": 35,
+ "role_only": {
+  "cancels": 8,
+  "sessions_with_cancel": 8
+ },
+ "utterance_steps": 1213,
+ "utterance_mismatch": 15,
+ "dialogue_test_disagree": [],
+ "by_group": {
+  "demo67": {
+   "sessions": 67,
+   "cancels": 4,
+   "sessions_with_cancel": 3
+  },
+  "nc41": {
+   "sessions": 39,
+   "cancels": 22,
+   "sessions_with_cancel": 14
+  }
+ },
+ "probability_vs_replay_scores": {
+  "pairs": 546,
+  "max_abs_difference": 0.057394,
+  "threshold_flips_at_0.9": 1
+ },
+ "scoring_ms_per_call": {
+  "calls": 35,
+  "p50": 50.33,
+  "p99": 55.9,
+  "note": "all roles of one STOP step, this PC"
+ },
+ "model": "student-l6-e10-int8"
+}
