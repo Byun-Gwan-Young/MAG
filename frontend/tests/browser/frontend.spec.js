@@ -37,20 +37,32 @@ const providers = [
   },
 ];
 
+// C-19-16 : the menu holds links ; projects open from the team · project button at the top left.
+const nav = (page, name) =>
+  page.getByRole("navigation").getByRole("link", { name, exact: true });
+const openProjects = async (page) => {
+  await page.getByRole("button", { name: /보는 기록/ }).click();
+  await page.getByRole("link", { name: "프로젝트 관리", exact: true }).click();
+};
+
 test("preview navigation, combined filters, replay, comparison and responsive layout", async ({
   page,
 }) => {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/?preview=1");
+  // C-19-16 개요 : one sentence from the two featured sessions, the 67-session numbers beside it.
   await expect(
-    page.getByRole("heading", { name: "대시보드", exact: true }),
+    page.getByRole("heading", { name: /세션 2개 중 1개가\s*step 10에서 교착으로 판정됐습니다/ }),
   ).toBeVisible();
-  await expect(page.getByText("54", { exact: true })).toBeVisible();
+  await expect(page.getByText("83.3%", { exact: true })).toBeVisible();
+  await expect(page.getByText("데모 본 실행 67 세션 기준")).toBeVisible();
+  await expect(page.locator(".session-row")).toHaveCount(2);
   await page.screenshot({
-    path: test.info().outputPath("dashboard.png"),
+    path: test.info().outputPath("overview.png"),
     fullPage: true,
   });
+  await page.getByRole("link", { name: "전체 기록 보기 (67개)" }).click();
   await page.getByLabel("모드 필터").selectOption("block");
   await expect(page.getByText(/총 13개/)).toBeVisible();
   await page.getByLabel("시나리오 필터").selectOption("DEMO-CL");
@@ -59,43 +71,42 @@ test("preview navigation, combined filters, replay, comparison and responsive la
     .getByRole("button", { name: "코드 버그 수정 · 교착판", exact: true })
     .first()
     .click();
-  await expect(page.getByRole("heading", { name: /1단계/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^step 1 · / })).toBeVisible();
   await page.getByRole("button", { name: "다음 단계", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /2단계/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^step 2 · / })).toBeVisible();
   await page.getByRole("button", { name: "첫 STOP으로" }).click();
   await expect(page.locator(".stop-message")).toBeVisible();
-  for (const name of [
-    "비교",
-    "통계",
-    "시스템 구조",
-    "사용 가이드",
-    "실시간 모니터",
-    "프로젝트",
-    "API 키 관리",
-    "내 계정",
-  ]) {
-    await page
-      .getByRole("navigation")
-      .getByRole("button", { name, exact: true })
-      .click();
+  for (const name of ["세션", "실시간", "알림", "판정 정책", "연동 · SDK", "API 키", "문서"]) {
+    await nav(page, name).click();
     await expect(
-      page.getByRole("heading", { name, exact: true }).first(),
+      page.getByRole("heading", { level: 1, name, exact: true }),
     ).toBeVisible();
   }
+  // Old addresses land on the screen that now holds their content.
+  for (const [hash, heading] of [
+    ["dashboard", /세션 2개 중 1개가/],
+    ["stats", "문서"],
+    ["system", "연동 · SDK"],
+    ["guide", "연동 · SDK"],
+    ["compare/DEMO-CT", "비교"],
+    ["projects", "프로젝트 관리"],
+    ["account", "내 계정"],
+  ]) {
+    await page.goto(`/?preview=1#${hash}`);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  }
+  await expect(page.getByText("섀도우")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole("button", { name: "메뉴 열기" }).click();
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "대시보드", exact: true })
-    .click();
+  await nav(page, "개요").click();
   await expect(page.locator(".sidebar")).not.toHaveClass(/expanded/);
-  await expect(page.locator(".sidebar")).toBeHidden();
+  await expect(page.locator(".nav-items")).toBeHidden();
   const dimensions = await page.evaluate(() => ({
     viewport: innerWidth,
     document: document.documentElement.scrollWidth,
     blocks: [
       ...document.querySelectorAll(
-        ".app,.main-shell,main,.panel,.metrics,.dashboard-grid,footer,.topbar",
+        ".app,.main-shell,main,.overview,.headline,.session-row,.card,.topbar",
       ),
     ].map((e) => ({
       name: e.className || e.tagName,
@@ -242,17 +253,15 @@ test("authenticated API, project create with CSRF, API failure and polling clean
     return respond({ detail: "Not found" }, 404);
   });
   await page.goto("/");
-  await expect(page.locator(".data-toolbar")).toContainText(
-    "DB 조회 API · 집계와 세션",
-  );
+  // Signed in, the demo records come from the query API (summary · sessions · steps).
+  await expect(page.getByText("데모 본 실행 67 세션 기준")).toBeVisible();
+  await nav(page, "세션").click();
   await page.locator(".table-link").first().click();
-  await expect(page.getByRole("heading", { name: /1단계/ })).toBeVisible();
+  await page.getByRole("button", { name: "전체 트레이스 열기" }).click();
+  await expect(page.getByRole("heading", { name: /^step 1 · / })).toBeVisible();
   await page.getByRole("button", { name: "다음 단계", exact: true }).click();
-  await expect(page.getByRole("heading", { name: /2단계/ })).toBeVisible();
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "프로젝트", exact: true })
-    .click();
+  await expect(page.getByRole("heading", { name: /^step 2 · / })).toBeVisible();
+  await openProjects(page);
   await page.getByLabel("프로젝트 이름").fill("로컬 실험");
   await page
     .getByRole("button", { name: "프로젝트 만들기", exact: true })
@@ -273,15 +282,9 @@ test("authenticated API, project create with CSRF, API failure and polling clean
   await expect(
     page.getByRole("heading", { name: "프로젝트 세션 상세" }),
   ).toBeVisible();
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "실시간 모니터", exact: true })
-    .click();
-  await expect.poll(() => liveCalls).toBeGreaterThan(0);
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "대시보드", exact: true })
-    .click();
+  await nav(page, "실시간").click();
+  await expect.poll(() => liveCalls).toBeGreaterThan(1);
+  await nav(page, "개요").click();
   const count = liveCalls;
   await page.waitForTimeout(2800);
   expect(liveCalls).toBe(count);
@@ -379,10 +382,7 @@ test("C-19-10 / C-19-9: sign-in config from the server, live monitor from the ga
   await expect(alert).toContainText(liveStop);
   await expect(alert).toContainText("4단계의 모델 요청을 업스트림으로 보내지 않고 403");
   await expect.poll(() => liveCalls).toBeGreaterThan(1);
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "내 계정", exact: true })
-    .click();
+  await page.getByRole("link", { name: "내 계정", exact: true }).click();
   await page.getByRole("button", { name: "로그아웃", exact: true }).click();
   await page.waitForURL("**/login");
   expect(signouts).toEqual([{ csrf_token: user.csrf_token }]);
@@ -482,10 +482,7 @@ test("C-19-8K: key issue shows the raw key once, list, revoke, project mode, gui
   await expect(
     page.getByText("이 프로젝트에 발급한 키가 없습니다"),
   ).toBeVisible();
-  await page
-    .getByRole("navigation")
-    .getByRole("button", { name: "프로젝트", exact: true })
-    .click();
+  await openProjects(page);
   await page.getByRole("button", { name: /키 실험/ }).click();
   await expect(page.getByRole("radio", { name: /관측/ })).toHaveAttribute(
     "aria-checked",
@@ -764,4 +761,65 @@ test("C-19-9c: delete a project only after typing its name; it leaves the list",
   expect(writes).toEqual([
     ["DELETE", "/api/projects/5", { csrf_token: user.csrf_token }],
   ]);
+});
+
+// C-19-16 : the user's project in the team · project button ; the overview, sessions, alerts and trace from the
+// gateway DB rows, the 2nd judgement mode from /api/gateway/healthz, and a download that carries no utterance.
+test("C-19-16: project view, period, alerts badge, 2nd judgement mode, download without utterances", async ({
+  page,
+}) => {
+  const said = "테스트 7개가 통과했습니다. 필터 함수를 고치겠습니다.";
+  const started = new Date(Date.now() - 3600e3).toISOString();
+  const row = { ...liveRow, project_id: 5, name: "실행기", started_at: started,
+    live: { ...liveRow.live, updated_at: started } };
+  const session = {
+    ...liveSession, ...row, utterance_log: true,
+    step_rows: liveSession.step_rows.map((r) => (r.n === 1 ? { ...r, said: [{ call: 0, text: said }] } : { ...r, said: [] })),
+  };
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const respond = (body, status = 200) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+    if (path === "/api/auth/me") return respond(user);
+    if (path === "/api/frontend/reference") return respond(data);
+    if (path === "/api/summary") return respond({ headline: data.headline, judgement_ms: data.judgement_ms });
+    if (path === "/api/sessions") return respond({ count: 0, sessions: [] });
+    if (path === "/api/projects")
+      return respond([{ id: 5, name: "실행기", mode: "block", provider: "openai", rule_id: "deadlock-v0.3" }]);
+    if (path === "/api/live/sessions") return respond({ now: new Date().toISOString(), sessions: [row] });
+    if (path === "/api/live/sessions/p5-run-a") return respond({ session });
+    if (path === "/api/gateway/healthz")
+      return respond({ status: "ok", second_stage: { mode: "shadow", state: "ready", model: "student-l6", threshold: 0.9 } });
+    return respond({ detail: "Not found" }, 404);
+  });
+  await page.goto("/");
+  await expect(page.getByLabel("최근 24시간 STOP 1건")).toHaveText("1");
+  await expect(page.locator(".sdk")).toContainText("SDK 수신");
+  await page.getByRole("button", { name: /보는 기록/ }).click();
+  await page.getByRole("menuitemradio", { name: /실행기/ }).click();
+  await expect(
+    page.getByRole("heading", { name: /세션 1개 중 1개가\s*step 3에서 교착으로 판정됐습니다/ }),
+  ).toBeVisible();
+  await expect(page.getByRole("group", { name: "기간" })).toBeVisible();
+  await expect(page.locator(".pipeline")).toContainText("섀도우 · 기록만");
+  await page.getByRole("button", { name: "1시간", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "이 기간에 세션이 없습니다." })).toBeVisible();
+  await page.getByRole("button", { name: "24시간", exact: true }).click();
+  // The choice is remembered : a reload stays on the project.
+  await page.reload();
+  await expect(page.getByRole("button", { name: "보는 기록 : 실행기" })).toBeVisible();
+  // The badge is part of the link's name : "알림 최근 24시간 STOP 1건".
+  await page.getByRole("navigation").getByRole("link", { name: "알림 최근 24시간 STOP 1건" }).click();
+  await expect(page.locator(".alert-list li")).toHaveCount(1);
+  await expect(page.locator(".alert-list")).toContainText(liveStop);
+  await page.getByRole("link", { name: "판정 근거 보기" }).click();
+  await expect(page.getByRole("heading", { name: /^step 1 · / })).toBeVisible();
+  await expect(page.locator(".said")).toHaveText(said);
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "로그 내려받기" }).click();
+  const file = JSON.parse(readFileSync(await (await download).path(), "utf8"));
+  expect(file.steps.length).toBe(4);
+  expect(JSON.stringify(file)).not.toContain(said);
+  await nav(page, "판정 정책").click();
+  await expect(page.getByText("student-l6")).toBeVisible();
 });

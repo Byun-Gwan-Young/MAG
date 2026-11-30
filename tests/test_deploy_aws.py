@@ -116,7 +116,7 @@ class CaddyAndUnit(unittest.TestCase):
     def test_only_the_api_paths_go_to_the_api(self):
         self.assertEqual(re.findall(r'^@api path (.+)$', self.code, re.M), ['/api/* /docs /redoc /openapi.json'])
         # C-19-11 : each upstream is the slot in use (caddy.env, written by slots.sh), slot a's port without it.
-        self.assertEqual(re.findall(r'reverse_proxy (\S+)', self.code), ['{$GUARDRAIL_BACKEND_UPSTREAM:127.0.0.1:8030}', '{$GUARDRAIL_API_UPSTREAM:127.0.0.1:8020}', '{$GUARDRAIL_GATEWAY_UPSTREAM:127.0.0.1:8050}'])
+        self.assertEqual(re.findall(r'reverse_proxy (\S+)', self.code), ['{$GUARDRAIL_BACKEND_UPSTREAM:127.0.0.1:8030}', '{$GUARDRAIL_GATEWAY_UPSTREAM:127.0.0.1:8050}', '{$GUARDRAIL_API_UPSTREAM:127.0.0.1:8020}', '{$GUARDRAIL_GATEWAY_UPSTREAM:127.0.0.1:8050}'])
         self.assertIn('handle @api {\nreverse_proxy {$GUARDRAIL_API_UPSTREAM:127.0.0.1:8020}\n}', self.code)
         self.assertEqual(set(re.findall(r'127\.0\.0\.1:\d+', self.code)),
                          {'127.0.0.1:8020', '127.0.0.1:8030', '127.0.0.1:8050'})
@@ -167,6 +167,18 @@ class CaddyAndUnit(unittest.TestCase):
         self.assertIn('handle /api/frontend/reference {\nroot * /opt/guardrail/app/site\nrewrite * /reference.json\n'
                       'header Cache-Control "no-store"\nfile_server\n}', self.code)
         self.assertLess(self.code.index('handle /api/frontend/reference'), self.code.index('handle @api'))
+
+    def test_gateway_healthz_for_the_screen_only(self):
+        # C-19-16 (PM 11/30) : one read-only path for the 2nd judgement mode, behind sign-in, before the query API's
+        # /api/* ; GET only ; rewritten to the gateway's /healthz. No other gateway path is opened under /api/.
+        block = ('handle /api/gateway/healthz {\n@notget not method GET\nrespond @notget 405\nrewrite * /healthz\n'
+                 'reverse_proxy {$GUARDRAIL_GATEWAY_UPSTREAM:127.0.0.1:8050}\n}')
+        self.assertIn(block, self.code)
+        self.assertEqual(self.code.count('/api/gateway'), 1)
+        self.assertEqual(self.code.count('rewrite * /healthz'), 1)
+        self.assertLess(self.code.index('handle /api/gateway/healthz'), self.code.index('handle @api'))
+        self.assertLess(self.code.index('forward_auth'), self.code.index('handle /api/gateway/healthz'))
+        self.assertNotIn('/api/gateway', re.findall(r'^@gated (.+)$', self.code, re.M)[0])
 
     def test_api_unit(self):
         # C-19-11 : template units, one instance per slot ; the slot's release and ports come from slots.sh.

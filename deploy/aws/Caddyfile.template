@@ -46,6 +46,17 @@
 		file_server
 	}
 
+	# --- C-19-16 (PM 11/30) : the screen's 판정 파이프라인 reads the 2nd judgement mode from the gateway's /healthz.
+	# Only GET /api/gateway/healthz, behind sign-in (it is inside @gated), rewritten to /healthz on the slot in use.
+	# /healthz holds counts and second_stage only (no key, address or project : service/gateway.py). No other
+	# gateway path opens here ; another method is a 405. ---
+	handle /api/gateway/healthz {
+		@notget not method GET
+		respond @notget 405
+		rewrite * /healthz
+		reverse_proxy {$GUARDRAIL_GATEWAY_UPSTREAM:127.0.0.1:8050}
+	}
+
 	# --- query API (C-19-6, read-only, 127.0.0.1:8020) : only these paths go to the API ---
 	@api path /api/* /docs /redoc /openapi.json
 	handle @api {

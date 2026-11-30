@@ -74,7 +74,7 @@ curl https://mag.ai.kr/v1/chat/completions \
 
 ## 확인
 
-- 사이트의 **실시간 모니터** 에 세션이 2.5 초마다 갱신되어 보입니다 — [화면 사용법](screens.md)
+- 사이트의 **실시간** 화면에 세션이 2.5 초마다 갱신되어 보입니다 — [화면 사용법](screens.md)
 - 401 이면 MAG 키, 403 `upstream_not_allowed` 이면 프로젝트의 제공자 설정을 확인합니다 — [응답 코드](api-reference.md#응답-코드)
 
 ## 저장소 안의 실행기

@@ -9,7 +9,7 @@
 | [`guide/getting-started.md`](guide/getting-started.md) | 시작하기 : 구글 가입 · 프로젝트 (모드 · 제공자 · 발화 기록) · API 키 |
 | [`guide/connect-agents.md`](guide/connect-agents.md) | 에이전트 연결 : OpenAI SDK · AutoGen · LangChain · curl, 차단 403 처리 |
 | [`guide/api-reference.md`](guide/api-reference.md) | API 레퍼런스 : 게이트웨이 · 서비스 API · 조회 API, 헤더, 관측 본문, 응답 코드 |
-| [`guide/screens.md`](guide/screens.md) | 화면 사용법 : 메뉴 열 개, 실시간 모니터, 세션 재생, 발화 기록 |
+| [`guide/screens.md`](guide/screens.md) | 화면 사용법 : 보는 기록 고르기, 메뉴 (개요 · 세션 · 실시간 · 알림 · 설정 · 문서), step 막대, 발화 기록 |
 
 ## concepts — 개념
 
