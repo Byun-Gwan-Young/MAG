@@ -1,13 +1,54 @@
 # docs — 문서
 
+처음이면 **사용 가이드** 부터, 판정이 어떻게 도는지는 **개념**, 서버는 **운영**, 숫자의 근거는 **연구** 를 보세요. 아래쪽 `criteria/` · `decisions/` · `design/` · `findings/` 는 그 근거가 된 원본 기록입니다.
+
+## guide — 사용 가이드
+
+| 문서 | 내용 |
+|---|---|
+| [`guide/getting-started.md`](guide/getting-started.md) | 시작하기 : 구글 가입 · 프로젝트 (모드 · 제공자 · 발화 기록) · API 키 |
+| [`guide/connect-agents.md`](guide/connect-agents.md) | 에이전트 연결 : OpenAI SDK · AutoGen · LangChain · curl, 차단 403 처리 |
+| [`guide/api-reference.md`](guide/api-reference.md) | API 레퍼런스 : 게이트웨이 · 서비스 API · 조회 API, 헤더, 관측 본문, 응답 코드 |
+| [`guide/screens.md`](guide/screens.md) | 화면 사용법 : 메뉴 열 개, 실시간 모니터, 세션 재생, 발화 기록 |
+
+## concepts — 개념
+
+| 문서 | 내용 |
+|---|---|
+| [`concepts/judgement.md`](concepts/judgement.md) | 판정 기준 : 진전 · 정체 · 되돌림 · 기준점 · 측정 불가, 3 번 연속, 종료 실패 |
+| [`concepts/deadlock-types.md`](concepts/deadlock-types.md) | 교착 3 유형 (T1 대화 · T2 대화 + 산출물 · T3 산출물) 과 데모 시나리오 |
+| [`concepts/explanations.md`](concepts/explanations.md) | 원인 문장 8 종 (`explain-v1`) 과 실제 문장 |
+| [`concepts/second-stage.md`](concepts/second-stage.md) | 2 차 판정 : 규칙 · 0.9 · 세션당 2 회 · 그림자 모드 |
+
+## operations — 운영
+
+| 문서 | 내용 |
+|---|---|
+| [`operations/architecture.md`](operations/architecture.md) | 구조 : Caddy · 백엔드 · 조회 API · 게이트웨이 · DB, 경로 |
+| [`operations/cicd.md`](operations/cicd.md) | CI/CD 무중단 배포 : 두 칸 · 실패 경로 · OIDC |
+| [`operations/server-operations.md`](operations/server-operations.md) | 서버 운영 : `remote.sh` · 모델 올리기 · 모드 바꾸기 · 되돌리기 |
+| [`operations/security-privacy.md`](operations/security-privacy.md) | 보안 · 개인정보 : 저장하는 것 / 안 하는 것 |
+| [`operations/known-issues.md`](operations/known-issues.md) | 알려진 문제 (일부러 고치지 않은 것과 이유) |
+
+## research — 연구
+
+| 문서 | 내용 |
+|---|---|
+| [`research/experiment-design.md`](research/experiment-design.md) | 실험 설계 : 데모 본 실행 (11 시나리오 · 유효 67) 과 대화 업무 수집 (41 세션) |
+| [`research/evaluation.md`](research/evaluation.md) | 평가 결과 : 데모 67 · 재생 106 · 시험셋, 한계 |
+| [`research/model-track.md`](research/model-track.md) | 모델 트랙 : 라벨 κ · 선생 · 증류 · INT8 · 서버 탑재 |
+
+## 원본 기록 폴더
+
 | 폴더 | 무엇인지 |
 |---|---|
 | [`criteria/`](criteria/) | 판정 기준 · 동결 기록. **바꾸지 않는다** (새 기준은 새 버전 파일) |
 | [`decisions/`](decisions/) | 결정 문서 (번호 순). PM 결정(D-·S-·DM-)을 구현에서 어떻게 지켰는지 |
 | [`design/`](design/) | 설계 문서와 그 숫자를 만든 읽기 전용 스크립트 |
 | [`findings/`](findings/) | 실험에서 발견한 것 (초기 A-1 4 차 실행 분석 등) |
-| [`assets/`](assets/) | 로고 |
-| `handoff/` | PM 이 관리하는 인계 문서 (가이드라인·README 초안). `.gitignore` 로 저장소에 넣지 않는다 (S-21) |
+| [`early/`](early/) | 참조가 없던 초기 메모 (C-19-14 에서 옮김) |
+| [`assets/`](assets/) | 로고 · README 화면 캡처 (`screens/`) |
+| `handoff/` | PM 이 관리하는 인계 문서 (가이드라인 · 모델 트랙 데이터). `.gitignore` 로 저장소에 넣지 않는다 (S-21) |
 
 ## criteria — 판정 기준 · 동결 기록
 

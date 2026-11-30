@@ -12,6 +12,8 @@
 | [`scenario_preflight.py`](scenario_preflight.py) | 시나리오 실행 전 기록 (파일 해시, 쟁점 어휘, 실행 전 인수 판정). `--pair` 로 정상판·교착판 차이 | `venv/bin/python -B tools/scenario_preflight.py scenarios/DEMO-CL-stall-v1.yaml --pair scenarios/DEMO-CL-normal-v1.yaml` |
 | [`final_freeze.py`](final_freeze.py) | 데모 최종 동결 기록(62 파일) 만들기·확인 | `venv/bin/python -B tools/final_freeze.py check` |
 | [`run_offline_tests.py`](run_offline_tests.py) | 전체 오프라인 테스트, 기준선·신규 구분, 모듈별 시간 제한 | `venv/bin/python -B tools/run_offline_tests.py --baseline tests/fixtures/p0-3-mechanism-test-ids.json --output /tmp/tests.json` |
+| [`test_account_lifecycle_postgres.py`](test_account_lifecycle_postgres.py) | 계정 탈퇴 수명주기 테스트를 일회용 로컬 PostgreSQL 에서 (윈도우, 팀원 DB 트랙). 오프라인 스위트가 모으지 않는 수동 실행기 | `python tools/test_account_lifecycle_postgres.py --pg-bin "<PostgreSQL bin 폴더>"` |
+| [`ci_check.py`](ci_check.py) | CI 판정 : `run_offline_tests.py` 결과 JSON 에서 실패 · 오류 0, 네트워크 시도 0 인지 (`.github/workflows/ci.yml`) | `venv/bin/python -B tools/ci_check.py /tmp/tests.json` |
 
 ## 데모 기록 · 집계 · 재생
 
@@ -56,11 +58,13 @@
 | [`ce_data_v2.py`](ce_data_v2.py) | 학습 데이터 v2 : main-v1 + nc498, nc 는 세션 단위로 시험 `test-nc` 를 뗌 | `venv/bin/python -B tools/ce_data_v2.py --dry-run` |
 | [`ce_train.py`](ce_train.py) | 선생 (BGE-reranker) 학습 · 5 겹 valid · test 1 회 · 학습셋 바깥 예측, 공용 학습 루프 · 채점기 | `reports/c19-12/pm-commands.md` ② |
 | [`ce_distill.py`](ce_distill.py) | 학생 (mMiniLMv2 6 층) 증류 : 정답 BCE + 선생 확률 (온도 KL 또는 MSE) | `reports/c19-12/pm-commands.md` ③ |
+| [`ce_calibrate.py`](ce_calibrate.py) | 학생 확률의 온도 보정 (temperature scaling) — valid 바깥 예측으로만 T 를 맞춤 | `reports/c19-12/calibration.json` |
 | [`ce_int8.py`](ce_int8.py) | ONNX 내보내기 → 동적 INT8 → fp32 와 정확도 · 크기 · CPU 2 스레드 지연 비교 | `reports/c19-12/pm-commands.md` ③ |
 | [`ce_replay.py`](ce_replay.py) | 2 차 판정 재생 (데모 67 + 비코딩) : 규칙만 / 사람 라벨 / 모델 예측 | `venv/bin/python -B tools/ce_replay.py run` |
 | [`second_stage_replay.py`](second_stage_replay.py) | C-19-13 : 게이트웨이의 2 차 판정 경로 (`service/second_stage.py`) 로 재생 106 세션 — `ce_replay.py` 와 같은 결과인지 | `reports/c19-13/pm-commands.md` ① |
 | [`second_stage_tokenizer_check.py`](second_stage_tokenizer_check.py) | DM-126 : SentencePiece 토크나이저가 tokenizer.json 과 같은 토큰 id 인지 (1055 쌍 · 길이별 · 경계 문장) 와 메모리 | `reports/c19-13/pm-commands.md` ① |
 | [`ce_common.py`](ce_common.py) | 위 도구가 함께 쓰는 쌍 ID · κ · 단어 겹침 규칙 (모듈) | 다른 도구가 가져다 씀 |
+| [`run_c19_12_pc.sh`](run_c19_12_pc.sh) | 새 PC (WSL2 · RTX 5060 Ti) 에서 선생 · 학생 · INT8 · 재생을 한 번에 | `reports/c19-12/pm-commands.md` ⑤ |
 
 ## probe (사용자가 실행, 외부 호출)
 
@@ -73,7 +77,7 @@
 
 ## 작업 단위별 근거·견적 스크립트
 
-그 단위 보고서의 숫자를 만든 스크립트입니다. 다시 돌리면 같은 값이 나와야 합니다.
+그 단위 보고서의 숫자를 만든 스크립트입니다. 다시 돌리면 같은 값이 나와야 합니다. 예외 : `c17_8_evidence.py` 의 `gpt_oss_evidence()` 는 지금 저장소에서 실패합니다 (알려진 문제, [`docs/operations/known-issues.md`](../docs/operations/known-issues.md)).
 
 | 도구 | 단위 | 출력 |
 |---|---|---|
