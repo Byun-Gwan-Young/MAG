@@ -1973,3 +1973,126 @@ footer {
     justify-content: center;
   }
 }
+
+.guide-steps > div > div {
+  flex: 1;
+  min-width: 0;
+}
+.guide-values {
+  padding: 0;
+  margin: 12px 0;
+}
+.guide-values > div {
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+}
+.guide-values dt {
+  width: 190px;
+  max-width: 100%;
+}
+.guide-platforms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 12px;
+}
+.guide-platforms + div {
+  margin-block: 12px;
+}
+.guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 650;
+}
+.guide-code-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 18px;
+}
+.guide-copy-status:not(:empty) {
+  margin-top: 6px;
+  color: var(--fg);
+}
+
+.guide-steps .code { font-size: 13px; }
+.quickstart { padding: 0 24px 24px; min-width: 0; }
+.quickstart p, .quickstart li { font-size: 14px; line-height: 1.8; }
+.quickstart li { margin-block: 10px; }
+.quickstart-nav { display: flex; flex-wrap: wrap; gap: 8px; padding-block: 12px; border-block: 1px solid var(--line-soft); }
+.quickstart-nav [aria-current="step"], .quickstart .guide-platforms [aria-pressed="true"] { background: var(--selected); border-color: var(--orange-strong); color: var(--orange-strong); }
+.quickstart h3 { margin-block: 24px 16px; }
+.quickstart h3:focus { outline: none; }
+.quickstart-code { margin-block: 16px; min-width: 0; }
+.quickstart-code .guide-code-toolbar { margin: 0 0 8px; }
+.quickstart .code { font-size: 13px; border-radius: 6px; }
+.quickstart [role="status"] { margin-top: 6px; color: var(--muted); }
+.quickstart details { padding: 14px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); margin-block: 12px; }
+.quickstart summary { cursor: pointer; font-weight: 600; }
+.quickstart details p { margin-bottom: 0; }
+.quickstart .notice { font-size: 13px; }
+.quickstart-actions { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+
+/* Guide layout uses the existing MAG palette, typography and controls. */
+.guide-topline { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 0 0 24px; }
+.guide-topline p { margin: 4px 0 0; font-size: 12px; }
+.guide-topline .guide-platforms { margin: 0; }
+.guide-workspace { display: grid; grid-template-columns: 216px minmax(0, 1fr); border-top: 1px solid var(--line); }
+.guide-workspace .quickstart-nav { display: flex; flex-direction: column; align-self: start; gap: 4px; border: 0; padding: 24px 16px 24px 0; margin: 0; }
+.quickstart .guide-nav-label { display: flex; justify-content: space-between; margin: 0 0 12px; font-size: 12px; font-weight: 600; }
+.guide-nav-label span { font-weight: 400; color: var(--muted); }
+.guide-workspace .quickstart-nav button { width: 100%; justify-content: flex-start; text-align: left; gap: 12px; padding: 12px 8px; border-color: transparent; background: transparent; }
+.guide-step-number { display: grid; place-items: center; flex: 0 0 24px; height: 24px; border: 1px solid transparent; border-radius: 50%; font-size: 12px; background: transparent; color: var(--muted); }
+.quickstart-nav [aria-current="step"] .guide-step-number { border-color: var(--orange-strong); color: var(--orange-strong); }
+.quickstart-nav strong { display: block; font-size: 13px; font-weight: 600; }
+.quickstart-nav small { display: block; font-size: 12px; color: var(--muted); margin-top: 4px; }
+.guide-step-body { min-width: 0; padding: 24px 0 0 32px; border-left: 1px solid var(--line); }
+.guide-step-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; font-size: 12px; }
+.guide-step-count { font-weight: 400; letter-spacing: 0; font-variant-numeric: tabular-nums; color: var(--muted); }
+.guide-step-body h3 { font-size: 22px; font-weight: 600; margin: 8px 0 24px; }
+.guide-step-body > p { max-width: 68ch; }
+.guide-step-body ol { padding-left: 22px; }
+.guide-step-body .quickstart-code { margin-block: 20px; }
+.quickstart-code .code { margin: 0; padding: 20px; max-height: 420px; overflow: auto; line-height: 1.8; }
+.quickstart-code [role="status"]:empty { display: none; }
+.guide-step-body .notice { margin-block: 24px; padding: 16px; background: var(--pane); color: var(--fg); border: 1px solid var(--line); border-left: 3px solid var(--line-strong); }
+.guide-step-body details { background: var(--pane); }
+.guide-step-body .quickstart-actions { border-top: 1px solid var(--line-soft); padding-top: 20px; margin-top: 28px; }
+.quickstart .guide-footer-note { font-size: 11px; margin: 12px 0 0; }
+.guide-summary-layout { display: grid; grid-template-columns: minmax(220px, .7fr) minmax(0, 1.3fr); gap: 24px; align-items: start; }
+.guide-reference { background: var(--pane); padding: 20px; border: 1px solid var(--line); border-radius: 7px; }
+.guide-reference h3 { margin: 0 0 12px; font-size: 15px; }
+.guide-reference .guide-values > div { display: block; padding-block: 12px; }
+.guide-reference .guide-values dt { width: auto; margin-bottom: 5px; font-size: 12px; }
+.guide-reference .guide-values dd { overflow-wrap: anywhere; font-size: 13px; }
+.guide-reference p { font-size: 12px; }
+.guide-summary-layout .quickstart-code { margin-top: 0; }
+.guide-workspace .quickstart-nav button:hover { background: var(--hover); }
+.guide-workspace .quickstart-nav button[aria-current="step"] { background: var(--selected); border-color: var(--line); color: var(--orange-strong); }
+.guide-step-body .guide-result strong { display: block; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.guide-step-body .guide-result p { margin: 0; font-size: 13px; line-height: 1.7; }
+.quickstart .guide-context { color: var(--muted); font-size: 13px; padding-bottom: 8px; }
+.guide-detail-panel .quickstart h3:focus-visible { outline: 2px solid var(--orange-strong); outline-offset: 4px; }
+.guide-detail-panel .quickstart button:focus-visible,
+.guide-summary-panel .quickstart button:focus-visible { outline: 2px solid var(--orange-strong); outline-offset: 3px; }
+@media (max-width: 1000px) {
+  .guide-workspace { grid-template-columns: 184px minmax(0, 1fr); }
+  .guide-step-body { padding-left: 20px; }
+  .guide-summary-layout { grid-template-columns: 1fr; gap: 20px; }
+}
+@media (max-width: 720px) {
+  .guide-workspace { display: block; }
+  .guide-workspace .quickstart-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px 0; }
+  .guide-nav-label { grid-column: 1 / -1; }
+  .quickstart-nav small { display: none; }
+  .guide-workspace .quickstart-nav button { padding: 12px 8px; gap: 8px; }
+  .quickstart-nav strong { font-size: 12px; }
+  .guide-step-body { border-left: 0; border-top: 1px solid var(--line); padding: 24px 0 0; }
+  .quickstart { padding-inline: 16px; }
+  .guide-code-toolbar button { font-size: 12px; }
+  .guide-step-body h3 { font-size: 20px; }
+}
