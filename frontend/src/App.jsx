@@ -1,68 +1,103 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Activity,
-  ArrowRight,
   BookOpen,
-  ChartColumn,
-  ChevronRight,
-  CircleHelp,
-  FlaskConical,
-  GitCompareArrows,
+  ChevronsUpDown,
   KeyRound,
-  LayoutDashboard,
-  LogIn,
+  Link2,
+  ListTree,
   Menu,
-  Network,
-  PanelsTopLeft,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
-  UserRound,
+  SlidersHorizontal,
+  X,
 } from "lucide-react";
 import { request } from "./api.js";
 import { fromApi } from "./model.js";
-import { Empty, ErrorBox, Loading, useResource } from "./components.jsx";
+import { ErrorBox, Loading, useResource } from "./components.jsx";
 import {
-  Dashboard,
-  Sessions,
   Compare,
-  Statistics,
-  SystemPage,
   Guide,
   LivePage,
   Projects,
   Account,
   KeysPage,
+  Statistics,
+  SystemPage,
 } from "./pages.jsx";
+import { Overview, Alerts, Policy, Integration, Docs } from "./screens.jsx";
+import { PageHead, Sessions, Records, Trace } from "./sessions.jsx";
 import Login from "./Login.jsx";
 import logo from "./assets/logo.svg";
 
-const navigation = [
-  ["dashboard", "대시보드", LayoutDashboard],
-  ["session", "세션 재생", PanelsTopLeft],
-  ["compare", "비교", GitCompareArrows],
-  ["stats", "통계", ChartColumn],
-  ["system", "시스템 구조", Network],
-  ["guide", "사용 가이드", BookOpen],
-  ["live", "실시간 모니터", Activity],
-  ["projects", "프로젝트", FlaskConical],
-  ["keys", "API 키 관리", KeyRound],
-  ["account", "내 계정", UserRound],
+// C-19-16 (DM-128 ②) : 모니터링 (개요 · 세션 · 실시간 · 알림) / 설정 (판정 정책 · 연동 · SDK · API 키) / 문서.
+const TEAM = "7비트";
+const DEMO = "demo";
+const VIEW_KEY = "mag:view:v1";
+const monitoring = [
+  ["overview", "개요", Activity],
+  ["sessions", "세션", ListTree],
+  ["live", "실시간", ShieldCheck],
+  ["alerts", "알림", ShieldAlert],
 ];
-function route() {
-  const [page, id] = location.hash.slice(1).split("/");
-  return {
-    page: navigation.some((n) => n[0] === page) ? page : "dashboard",
-    id: id ? decodeURIComponent(id) : null,
-  };
+const settings = [
+  ["policy", "판정 정책", SlidersHorizontal],
+  ["integration", "연동 · SDK", Link2],
+  ["keys", "API 키", KeyRound],
+];
+const titles = {
+  overview: "개요",
+  sessions: "세션",
+  trace: "세션 상세",
+  records: "전체 기록",
+  live: "실시간",
+  alerts: "알림",
+  policy: "판정 정책",
+  integration: "연동 · SDK",
+  keys: "API 키",
+  docs: "문서",
+  compare: "비교",
+  projects: "프로젝트 관리",
+  account: "내 계정",
+};
+// Old addresses (before C-19-16) still land on the screen that now holds their content.
+const OLD = {
+  dashboard: ["overview"],
+  session: ["trace", "sessions"],
+  stats: ["docs", "docs", "results"],
+  system: ["integration"],
+  guide: ["integration"],
+};
+export function route(hash = location.hash) {
+  const [raw, ...rest] = hash.replace(/^#/, "").split("/");
+  let page = raw;
+  let id = rest.length ? decodeURIComponent(rest.join("/")) : null;
+  if (OLD[page]) {
+    const [withId, without = withId, sub] = OLD[page];
+    page = id ? withId : without;
+    if (sub) id = sub;
+  }
+  return { page: titles[page] ? page : "overview", id };
 }
-function go(page, id) {
+export function go(page, id) {
   location.hash = id ? `${page}/${encodeURIComponent(id)}` : page;
+}
+
+function savedView() {
+  try {
+    return localStorage.getItem(VIEW_KEY) || DEMO;
+  } catch {
+    return DEMO;
+  }
 }
 
 export default function App() {
   const preview = new URLSearchParams(location.search).get("preview") === "1";
-  const [current, setCurrent] = useState(route);
-  const [mobile, setMobile] = useState(false);
+  const [current, setCurrent] = useState(() => route());
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [view, setViewState] = useState(() => (preview ? DEMO : savedView()));
   const auth = useResource(
     (signal) =>
       preview ? Promise.resolve(null) : request("/api/auth/me", { signal }),
@@ -71,7 +106,7 @@ export default function App() {
   useEffect(() => {
     const update = () => {
       setCurrent(route());
-      setMobile(false);
+      setMenuOpen(false);
     };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
@@ -82,7 +117,7 @@ export default function App() {
   if (!preview && auth.error?.status !== 401 && auth.error)
     return (
       <div className="auth-shell">
-        <ShieldCheck size={38} />
+        <img src={logo} alt="" width="40" height="40" />
         <h1>MAG</h1>
         <ErrorBox error={auth.error} retry={auth.retry} />
         <p>
@@ -108,134 +143,332 @@ export default function App() {
         <Account user={auth.data} refresh={auth.retry} />
       </div>
     );
-  const title = navigation.find((n) => n[0] === current.page)?.[1];
+  const setView = (next) => {
+    setViewState(next);
+    try {
+      localStorage.setItem(VIEW_KEY, next);
+    } catch {
+      /* this screen only */
+    }
+  };
+  return (
+    <Shell
+      preview={preview}
+      user={auth.data}
+      current={current}
+      menuOpen={menuOpen}
+      setMenuOpen={setMenuOpen}
+      query={query}
+      setQuery={setQuery}
+      view={view}
+      setView={setView}
+      refreshAuth={auth.retry}
+    />
+  );
+}
+
+function Shell({
+  preview,
+  user,
+  current,
+  menuOpen,
+  setMenuOpen,
+  query,
+  setQuery,
+  view,
+  setView,
+  refreshAuth,
+}) {
+  const [revision, setRevision] = useState(0);
+  const demo = useDemoData(preview, revision);
+  const projects = useResource(
+    (signal) =>
+      preview ? Promise.resolve([]) : request("/api/projects", { signal }),
+    [preview, revision],
+  );
+  // One read of the user's gateway sessions when the screen opens (and on 새로고침) : the 알림 badge and the
+  // SDK 수신 time. The live screen polls on its own ; nothing here polls.
+  const live = useResource(
+    (signal) =>
+      preview
+        ? Promise.resolve(null)
+        : request("/api/live/sessions?limit=50", { signal }),
+    [preview, revision],
+  );
+  const projectList = Array.isArray(projects.data) ? projects.data : [];
+  const project =
+    view === DEMO ? null : projectList.find((p) => `p${p.id}` === view) || null;
+  // A remembered project that is gone (deleted, or another account) falls back to the demo records.
+  const source = project ? `p${project.id}` : DEMO;
+  const liveRows = live.data?.sessions || [];
+  const day = Date.now() - 86400e3;
+  const stopsToday = liveRows.filter(
+    (s) => s.first_stop != null && Date.parse(s.started_at) >= day,
+  ).length;
+  const lastEvent = liveRows
+    .map((s) => s.live?.updated_at)
+    .filter(Boolean)
+    .sort()
+    .at(-1);
+  const ctx = {
+    preview,
+    user,
+    demo,
+    project,
+    projects: projectList,
+    live,
+    liveRows: project
+      ? liveRows.filter((s) => s.project_id === project.id)
+      : [],
+    lastEvent,
+    query,
+    setQuery,
+    refresh: () => setRevision((v) => v + 1),
+    revision,
+  };
+  const title = titles[current.page];
+  const where = project ? project.name : "캡스톤 데모";
   return (
     <div className="app">
       <a href="#main-content" className="skip-link">
         본문으로 이동
       </a>
-      <aside className={`sidebar ${mobile ? "expanded" : ""}`}>
-        <a className="brand" href="#dashboard">
-          <span className="brand-icon">
-            <img src={logo} alt="" />
-          </span>
-          <div>
-            MAG
-            <small>Multi-Agent Guardrail</small>
-          </div>
-        </a>
-        <div className="workspace">
-          <span className="workspace-avatar">G</span>
-          <div>
-            캡스톤 데모<small>실험 워크스페이스</small>
-          </div>
-          <ChevronRight size={15} />
-        </div>
-        <div className="nav-label">워크스페이스</div>
-        <nav aria-label="주 메뉴">
-          {navigation.map(([key, name, Icon], index) => (
-            <button
-              key={key}
-              className={`${current.page === key ? "active" : ""} ${index === 7 ? "nav-divider" : ""}`}
-              aria-current={current.page === key ? "page" : undefined}
-              onClick={() => go(key)}
-            >
-              <Icon size={18} />
-              <span>{name}</span>
-              {key === "live" && <i className="live-dot" />}
-            </button>
-          ))}
-        </nav>
-        <div className="sidebar-bottom">
-          <a href="#guide">
-            <CircleHelp size={16} />
-            사용 가이드
-            <ArrowRight size={15} />
-          </a>
-          <button className="account-link" onClick={() => go("account")}>
-            <span className="avatar">
-              {preview ? "D" : (auth.data.name || "G").slice(0, 1)}
-            </span>
-            <span>
-              {preview ? "데모 미리보기" : auth.data.name || "내 계정"}
-              <small>
-                {preview ? "저장된 기록만 조회" : "Google 계정으로 로그인됨"}
-              </small>
-            </span>
+      <nav
+        className={`sidebar ${menuOpen ? "expanded" : ""}`}
+        aria-label="주 메뉴"
+      >
+        <div className="sidebar-top">
+          <Switcher
+            preview={preview}
+            where={where}
+            source={source}
+            projects={projectList}
+            setView={setView}
+          />
+          <button
+            type="button"
+            className="icon-button menu-button"
+            aria-label={menuOpen ? "메뉴 닫기" : "메뉴 열기"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {menuOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
-      </aside>
+        <div className="nav-items">
+          <div className="nav-label">모니터링</div>
+          {monitoring.map(([key, name, Icon]) => (
+            <NavLink
+              key={key}
+              page={key}
+              name={name}
+              Icon={Icon}
+              current={current}
+            >
+              {key === "alerts" && stopsToday > 0 && (
+                <span
+                  className="nav-badge"
+                  aria-label={`최근 24시간 STOP ${stopsToday}건`}
+                >
+                  {stopsToday}
+                </span>
+              )}
+            </NavLink>
+          ))}
+          <div className="nav-label">설정</div>
+          {settings.map(([key, name, Icon]) => (
+            <NavLink
+              key={key}
+              page={key}
+              name={name}
+              Icon={Icon}
+              current={current}
+            />
+          ))}
+          <div className="nav-bottom">
+            <NavLink
+              page="docs"
+              name="문서"
+              Icon={BookOpen}
+              current={current}
+            />
+            <div className="product">
+              MAG <small>Multi-Agent Guardrail</small>
+            </div>
+          </div>
+        </div>
+      </nav>
       <div className="main-shell">
         <header className="topbar">
-          <div>
-            <button
-              className="icon-button menu-button"
-              aria-label="메뉴 열기"
-              onClick={() => setMobile(!mobile)}
-            >
-              <Menu size={20} />
-            </button>
-            <span>워크스페이스</span>
-            <ChevronRight size={14} />
-            <b>{title}</b>
+          <div className="crumbs">
+            {where} <span aria-hidden="true">/</span> <b>{title}</b>
           </div>
-          <span className={`connection ${preview ? "preview" : ""}`}>
-            <i />
-            {preview ? "저장된 데모" : "API 연결"}
+          <span className={`sdk ${lastEvent ? "on" : ""}`}>
+            <i aria-hidden="true" />
+            {preview
+              ? "저장된 데모"
+              : lastEvent
+                ? `SDK 수신 · ${clock(lastEvent)}`
+                : "SDK 수신 기록 없음"}
           </span>
-        </header>
-        <main id="main-content">
-          <div className="page-heading">
-            <div>
-              <p className="eyebrow">MAG / {current.page.toUpperCase()}</p>
-              <h1>{title}</h1>
-              <p>멀티에이전트 실험의 진행과 판정 근거를 함께 살펴보세요.</p>
-            </div>
-            <span className="version">
-              <ShieldCheck size={15} />
-              관측 · 차단 모드
-            </span>
-          </div>
-          {preview && (
-            <div className="preview-notice">
-              <BookOpen size={17} />
-              <span>
-                저장된 실제 실험 67개를 살펴보는 미리보기입니다. 로그인·프로젝트
-                변경·실시간 조회는 사용할 수 없습니다.
-              </span>
-              <a href="/login">로그인하기</a>
-            </div>
-          )}
-          {current.page === "account" ? (
-            <Account user={auth.data} preview={preview} refresh={auth.retry} />
-          ) : current.page === "projects" ? (
-            <Projects user={auth.data} preview={preview} />
-          ) : current.page === "keys" ? (
-            <KeysPage user={auth.data} preview={preview} />
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              ctx.refresh();
+              refreshAuth();
+            }}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            새로고침
+          </button>
+          {preview ? (
+            <a className="button" href="/login">
+              로그인
+            </a>
           ) : (
-            <DataPages current={current} preview={preview} />
+            <a className="avatar" href="#account" aria-label="내 계정">
+              {(user.name || "G").slice(0, 1)}
+            </a>
           )}
+        </header>
+        {preview && (
+          <p className="preview-notice">
+            저장된 실제 실험 67개를 살펴보는 미리보기입니다. 로그인 · 프로젝트
+            변경 · 실시간 조회는 사용할 수 없습니다.{" "}
+            <a href="/login">로그인하기</a>
+          </p>
+        )}
+        <main id="main-content">
+          <Page current={current} ctx={ctx} refreshAuth={refreshAuth} />
         </main>
-        <footer>
-          <span>MAG · Multi-Agent Guardrail · 캡스톤 실험</span>
-          <span>
-            교착 판정은 자동 규칙의 결과입니다. 작업·테스트 근거를 함께
-            검토하세요.
-          </span>
-        </footer>
       </div>
     </div>
   );
 }
 
-function DataPages({ current, preview }) {
-  const data = useResource(
+function NavLink({ page, name, Icon, current, children }) {
+  const active =
+    current.page === page ||
+    (page === "sessions" && ["trace", "records"].includes(current.page)) ||
+    (page === "docs" && current.page === "compare");
+  return (
+    <a
+      href={`#${page}`}
+      className={active ? "active" : ""}
+      aria-current={active ? "page" : undefined}
+    >
+      <Icon size={16} aria-hidden="true" />
+      <span>{name}</span>
+      {children}
+    </a>
+  );
+}
+
+// 02 : the team · project button at the top left. The demo records or one of the user's projects.
+function Switcher({ preview, where, source, projects, setView }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e) => {
+      if (!box.current?.contains(e.target)) setOpen(false);
+    };
+    const key = (e) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", key);
+    };
+  }, [open]);
+  const pick = (next) => {
+    setView(next);
+    setOpen(false);
+  };
+  return (
+    <div className="switcher" ref={box}>
+      <button
+        type="button"
+        className="switcher-button"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-label={`보는 기록 : ${where}`}
+        onClick={() => setOpen(!open)}
+      >
+        <img src={logo} alt="" width="24" height="24" />
+        <span>
+          <b>{TEAM}</b>
+          <small>{where}</small>
+        </span>
+        <ChevronsUpDown size={14} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="switcher-menu" role="menu">
+          <div className="menu-label">데모 기록</div>
+          <button
+            type="button"
+            role="menuitemradio"
+            aria-checked={source === DEMO}
+            onClick={() => pick(DEMO)}
+          >
+            캡스톤 데모
+            <small>본 실행 10/06 ~ 10/07</small>
+          </button>
+          <div className="menu-label">내 프로젝트</div>
+          {preview ? (
+            <p className="menu-note">
+              로그인하면 내 프로젝트를 고를 수 있습니다.
+            </p>
+          ) : projects.length ? (
+            projects.map((p) => (
+              <button
+                type="button"
+                role="menuitemradio"
+                key={p.id}
+                aria-checked={source === `p${p.id}`}
+                onClick={() => pick(`p${p.id}`)}
+              >
+                {p.name}
+                <small>{p.mode === "block" ? "차단" : "관측"}</small>
+              </button>
+            ))
+          ) : (
+            <p className="menu-note">아직 프로젝트가 없습니다.</p>
+          )}
+          {!preview && (
+            <a
+              href="#projects"
+              className="menu-link"
+              onClick={() => setOpen(false)}
+            >
+              프로젝트 관리
+            </a>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const clock = (v) =>
+  new Date(v).toLocaleTimeString("ko-KR", {
+    timeZone: "Asia/Seoul",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+// The demo records : the frozen reference (scenarios, system, issue names) and, signed in, the query API's
+// numbers and session list ; in preview the stored records.json.
+function useDemoData(preview, revision) {
+  return useResource(
     async (signal) => {
       const ref = await request(
         preview ? "/records.json" : "/api/frontend/reference",
         { signal },
       );
-      if (preview) return ref;
+      if (preview) return { ...ref, api: false };
       const [summary, list] = await Promise.all([
         request("/api/summary", { signal }),
         request("/api/sessions?validity=valid", { signal }),
@@ -250,47 +483,93 @@ function DataPages({ current, preview }) {
         api: true,
       };
     },
-    [preview],
+    [preview, revision],
   );
-  const open = (id) => go("session", id);
-  if (data.loading) return <Loading />;
-  if (data.error)
+}
+
+function Page({ current, ctx, refreshAuth }) {
+  const { preview, user, demo } = ctx;
+  const open = (id) => go("trace", id);
+  const head = <PageHead title={titles[current.page]} />;
+  if (current.page === "account")
     return (
       <>
-        <ErrorBox error={data.error} retry={data.retry} />
+        {head}
+        <Account user={user} preview={preview} refresh={refreshAuth} />
+      </>
+    );
+  if (current.page === "projects")
+    return (
+      <>
+        {head}
+        <Projects user={user} preview={preview} />
+      </>
+    );
+  if (current.page === "keys")
+    return (
+      <>
+        {head}
+        <KeysPage user={user} preview={preview} />
+      </>
+    );
+  if (current.page === "live")
+    return (
+      <>
+        {head}
+        <LivePage preview={preview} />
+      </>
+    );
+  if (demo.loading) return <Loading />;
+  if (demo.error)
+    return (
+      <>
+        <ErrorBox error={demo.error} retry={demo.retry} />
         <p className="muted">
           서버 데이터가 없어도 <a href="/?preview=1">저장된 기록 미리보기</a>를
           별도로 열 수 있습니다.
         </p>
       </>
     );
-  if (!data.data) return <Empty />;
-  const props = { data: data.data, open, preview };
-  const pages = {
-    dashboard: Dashboard,
-    session: Sessions,
-    compare: Compare,
-    stats: Statistics,
-    system: SystemPage,
-    guide: Guide,
-    live: LivePage,
-  };
-  const Page = pages[current.page] || Dashboard;
-  return (
-    <>
-      <div className="data-toolbar">
-        <span>
-          <i className="source-dot" />
-          {preview ? "저장된 실제 실험 기록" : "DB 조회 API · 집계와 세션"}
-          <small> · 비교 기준·구성 설명은 동결 기록 기준</small>
-        </span>
-        <button onClick={data.retry}>
-          <RefreshCw size={14} />
-          새로고침
-        </button>
-      </div>
-      <Page {...props} selectedId={current.id} />
-      <p className="source-line">출처 · {data.data.source}</p>
-    </>
-  );
+  const data = demo.data;
+  const props = { data, ctx, open, selectedId: current.id };
+  switch (current.page) {
+    case "sessions":
+      return <Sessions {...props} />;
+    case "records":
+      return <Records {...props} />;
+    case "trace":
+      return <Trace {...props} />;
+    case "alerts":
+      return <Alerts {...props} />;
+    case "policy":
+      return <Policy {...props} />;
+    case "integration":
+      return (
+        <Integration {...props}>
+          <Guide data={data} open={open} />
+          <SystemPage data={data} part="contract" />
+        </Integration>
+      );
+    case "docs":
+      return (
+        <Docs {...props}>
+          {{
+            system: <SystemPage data={data} part="flow" />,
+            results: <Statistics data={data} />,
+          }}
+        </Docs>
+      );
+    case "compare":
+      return (
+        <>
+          <PageHead
+            title="비교"
+            sub="같은 과제의 정상판 · 교착판 데모 기록입니다."
+          />
+          <Compare data={data} open={open} task={current.id} />
+        </>
+      );
+    default:
+      return <Overview {...props} />;
+  }
 }

@@ -76,17 +76,21 @@ npm.cmd run dev
 
 ## 화면과 기존 API
 
-| 화면                    | 데이터 / 동작                                                                                           |
-| ----------------------- | ------------------------------------------------------------------------------------------------------- |
-| 대시보드                | `/api/summary`, `/api/sessions?validity=valid`; 필터·페이지 이동·판정 알림                              |
-| 세션 재생               | `/api/sessions/{id}`, `/api/sessions/{id}/steps`; 타임라인·자동 재생·첫 STOP·테스트·쟁점·파일 변화·토큰 |
-| 비교                    | 정상판/교착판 관측 세션의 사용량·결과 비교; 동결 기록의 변경 조건                                       |
-| 통계                    | 현재 조회 세션의 유형·결과 집계; 동결된 차단 비교 결과                                                  |
-| 시스템 구조·사용 가이드 | 기존 `demo_ui.collect`의 구성·스키마 검증된 예시·판정 해석                                              |
-| 로그인·내 계정          | `/api/auth/config`, `/api/auth/me`, Google 로그인 POST, 탈퇴·복구, 로그아웃 `/api/auth/signout`         |
-| 프로젝트                | GET/POST `/api/projects`, 프로젝트별 세션 목록·상세; 생성 시 `/me`의 CSRF 사용                          |
-| 실시간 모니터           | `/api/live/sessions`, `/api/live/sessions/{id}`; 2.5초 조회, 오류 표시·중단·화면 이탈 시 정리. 서버에 없으면 (404) "서버 게이트웨이 준비 중" (C-19-9 전) |
-| API 키 관리             | 현재 main에 키 관리 HTTP API가 없음을 표시; 발급·폐기는 아직 불가                                       |
+C-19-16 (DM-128) 화면 개편 뒤의 메뉴입니다. API 응답 모양 · DB 는 그대로이고, 새 값 (한 문장 요약 · 30 칸 step 막대 · 누적 진전 그래프 · 교착 시작) 은 `src/model.js` 가 기존 응답에서 계산합니다.
+왼쪽 위 팀 · 프로젝트 단추로 **데모 기록** (처음 화면) 또는 **내 프로젝트** 를 고릅니다.
+
+| 화면 | 데이터 / 동작 |
+| --- | --- |
+| 개요 | 데모 : `/api/summary`, `/api/sessions?validity=valid`, 예시 2 세션의 `/api/sessions/{id}/steps`. 내 프로젝트 : `/api/live/sessions` (기간 1 시간 · 24 시간 · 7 일) 과 세션마다 `/api/live/sessions/{id}`. 판정 파이프라인의 2 차 모드는 `/api/gateway/healthz` (Caddy, 로그인 뒤, GET 만) |
+| 세션 · 세션 상세 · 전체 기록 | 위와 같은 API. 필터 · 검색 · 오른쪽 상세 패널, 차례별 표 · 자동 재생 · 첫 STOP · 테스트 · 쟁점 · 파일 변화 · 토큰, 로그 내려받기 (화면 값 JSON, 발화 원문 없음) |
+| 실시간 | `/api/live/sessions`, `/api/live/sessions/{id}`; 2.5초 조회, 오류 표시·중단·화면 이탈 시 정리 |
+| 알림 | STOP 이 난 세션 (데모 : 예시 세션, 내 프로젝트 : live 목록). 메뉴 숫자는 최근 24 시간 STOP 수 |
+| 판정 정책 · 연동 · SDK · 문서 | 동결 참고 데이터 (`/api/frontend/reference`) 의 구성 · 연결 계약 · 예시, PR #6 연결 가이드, 연구 결과 (67 세션) · 비교 |
+| 로그인·내 계정 | `/api/auth/config`, `/api/auth/me`, Google 로그인 POST, 탈퇴·복구, 로그아웃 `/api/auth/signout` |
+| 프로젝트 관리 | GET/POST/PATCH/DELETE `/api/projects*`, 프로젝트별 세션 목록·상세; 쓰기 요청은 `/me`의 CSRF 사용 |
+| API 키 | `/api/projects/{id}/keys`, `/api/keys/{id}/revoke` |
+
+예시 세션은 `src/featured-sessions.json` 하나로 정합니다 (DM-128 ③). DB · 데모 기록은 지우지 않습니다.
 
 인증·계정 범위에 따라 401/403/503을 구분합니다. 복구 전용 계정은 계정 화면만 열 수 있습니다.
 로그아웃은 `/me`의 CSRF로 `POST /api/auth/signout` 을 부릅니다 (C-19-10, 옛 HTML 폼을 읽던 `/legacy-login` 우회는 없앴습니다).
@@ -98,11 +102,14 @@ Google 클라이언트 ID 는 서버의 `/api/auth/config` 에서 읽습니다. 
 
 ## UI 수정 위치
 
-- `src/App.jsx`: 앱 구성, 메뉴·인증·페이지 전환·데이터 로딩
-- `src/pages.jsx`: 대시보드·재생·비교·통계·시스템·가이드·프로젝트·계정·실시간
+- `src/App.jsx`: 앱 구성, 메뉴·팀 · 프로젝트 전환·인증·페이지 전환 (옛 해시는 새 자리로)·데이터 로딩
+- `src/screens.jsx`: 개요·알림·판정 정책·연동 · SDK·문서
+- `src/sessions.jsx`: 세션 목록과 오른쪽 패널·세션 상세·전체 기록
+- `src/pages.jsx`: 실시간·비교·연구 결과·시스템 구조·연결 가이드·프로젝트·계정·API 키
+- `src/featured-sessions.json`: 데모 기록에서 화면 목록에 보이는 세션 (정상판 1 · 교착판 1)
 - `src/Login.jsx`: React 로그인 화면과 Google 버튼
 - `src/components.jsx`: 표·타임라인·상태·오류 표시
-- `src/styles.css`: 기존 데모의 색조를 참고한 반응형 스타일
+- `src/styles.css`: 01 시안 (`docs/handoff/ui-v2/`) 의 색 · 간격 값, 반응형. 글꼴은 `@fontsource-variable` (Inter · Noto Sans KR) 을 묶어 씁니다 (CDN 없음)
 - `src/api.js`, `src/model.js`: 기존 API 계약과 화면 데이터 변환
 - `vite.config.js`: 로컬 API 프록시 (`/api`), 고정 포트 (리디렉션 주소가 바뀌지 않도록 strictPort)
 

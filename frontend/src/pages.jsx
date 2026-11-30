@@ -1,33 +1,28 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import GuideQuickstart from "./GuideQuickstart.jsx";
 import {
-  Activity,
-  ArrowDown,
   ArrowRight,
-  Bell,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  CircleHelp,
   Copy,
-  Database,
-  Download,
-  ExternalLink,
   KeyRound,
   Layers,
   LogOut,
   Pause,
   Play,
   Plus,
-  Search,
-  ShieldCheck,
-  Square,
   Trash2,
-  Workflow,
 } from "lucide-react";
-import { logout, patch, post, remove, request } from "./api.js";
+import {
+  logout,
+  patch,
+  post,
+  remove,
+  request,
+} from "./api.js";
 import {
   Badge,
   Empty,
@@ -42,7 +37,6 @@ import {
 } from "./components.jsx";
 import {
   date,
-  filterSessions,
   groupedStats,
   label,
   number,
@@ -50,242 +44,7 @@ import {
   stepFromApi,
 } from "./model.js";
 
-export function Dashboard({ data, open }) {
-  const h = data.headline;
-  const alerts = data.sessions.filter((s) => s.first_stop != null);
-  return (
-    <>
-      <div className="metrics">
-        <Metric
-          title="관측한 세션"
-          value={number(h.observe_sessions)}
-          detail={`성공 ${number(h.observe_classes?.success)} · 교착 ${number(h.observe_classes?.stalled)} · 에스컬레이션 ${number(h.observe_classes?.escalated)}`}
-          tag={`차단 ${number(h.block_sessions)}개 별도`}
-          icon={Layers}
-        />
-        <Metric
-          title="교착 판정 STOP"
-          value={`${number(h.stall_detected)} / ${number(h.stall_reached)}`}
-          detail="교착에 닿은 교착판 관측 중 탐지"
-          tag={`정상판 오탐 ${number(h.false_positive)} / ${number(h.normal_success)}`}
-          icon={ShieldCheck}
-          tone="orange"
-        />
-        <Metric
-          title="멈췄다면 아꼈을 토큰"
-          value={percent(h.saving_mean)}
-          detail="탐지된 교착판 · 첫 STOP 이후 토큰 비율 평균"
-          tag="실제 절감이 아닌 관측 추정"
-          icon={Workflow}
-          tone="blue"
-        />
-        <Metric
-          title="규칙 판정 지연 p99"
-          value={`${number(data.judgement_ms?.p99)} ms`}
-          detail={`p50 ${number(data.judgement_ms?.p50)} ms · 네트워크·LLM 제외`}
-          tag="판정 기록 기준"
-          icon={Activity}
-        />
-      </div>
-      <div className="dashboard-grid">
-        <Panel
-          title="최근 세션"
-          subtitle="유효한 실험 기록을 시나리오와 모드별로 살펴보세요."
-          action={<span className="count">{data.sessions.length} 세션</span>}
-        >
-          <FilteredTable sessions={data.sessions} open={open} />
-        </Panel>
-        <div className="stack">
-          <Panel title="판정 알림" action={<Bell size={18} />}>
-            <div className="alerts">
-              {alerts.slice(0, 7).map((s) => (
-                <button
-                  key={s.id}
-                  onClick={() => open(s.id)}
-                  className={`alert-card ${s.mode === "block" ? "blocked-alert" : ""}`}
-                >
-                  <span className="alert-top">
-                    <Badge session={s} />
-                    <small>{s.short}</small>
-                  </span>
-                  <b>
-                    {s.task_name} · {label(s.variant)}
-                  </b>
-                  <p>
-                    {s.stop_text ||
-                      `${s.first_stop}단계에서 STOP 판정이 기록되었습니다.`}
-                  </p>
-                  <span className="text-link">
-                    판정 근거 보기 <ArrowRight size={14} />
-                  </span>
-                </button>
-              ))}
-              {!alerts.length && <Empty title="판정 알림이 없습니다" />}
-            </div>
-          </Panel>
-          <div className="info-card">
-            <ShieldCheck size={24} />
-            <h3>관측과 차단의 차이</h3>
-            <p>
-              관측 모드는 STOP 이후에도 실행을 이어갑니다. 차단 모드는 이후
-              요청을 차단합니다. 결과를 비교할 때 모드를 함께 확인하세요.
-            </p>
-          </div>
-        </div>
-      </div>
-    </>
-  );
-}
-function Metric({ title, value, detail, tag, icon: Icon, tone = "" }) {
-  return (
-    <section className={`metric ${tone}`}>
-      <div>
-        <span>{title}</span>
-        <Icon size={18} />
-      </div>
-      <strong>{value}</strong>
-      <p>{detail}</p>
-      <small>{tag}</small>
-    </section>
-  );
-}
-
-function FilteredTable({ sessions, open }) {
-  const [filters, set] = useState({
-    search: "",
-    task: "",
-    variant: "",
-    mode: "",
-  });
-  const [page, setPage] = useState(0);
-  const filtered = useMemo(
-    () => filterSessions(sessions, filters),
-    [sessions, filters],
-  );
-  const size = 10;
-  const currentPage = Math.min(
-    page,
-    Math.max(0, Math.ceil(filtered.length / size) - 1),
-  );
-  const change = (key, value) => {
-    set((v) => ({ ...v, [key]: value }));
-    setPage(0);
-  };
-  return (
-    <>
-      <div className="filters">
-        <label className="search">
-          <Search size={15} />
-          <input
-            aria-label="세션 검색"
-            placeholder="세션 ID 또는 시나리오 검색"
-            value={filters.search}
-            onChange={(e) => change("search", e.target.value)}
-          />
-        </label>
-        <select
-          aria-label="시나리오 필터"
-          value={filters.task}
-          onChange={(e) => change("task", e.target.value)}
-        >
-          <option value="">시나리오 전체</option>
-          {[...new Map(sessions.map((s) => [s.task, s.task_name]))].map(
-            ([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ),
-          )}
-        </select>
-        <select
-          aria-label="유형 필터"
-          value={filters.variant}
-          onChange={(e) => change("variant", e.target.value)}
-        >
-          <option value="">정상·교착 전체</option>
-          <option value="normal">정상판</option>
-          <option value="stall">교착판</option>
-          <option value="natural">비교군</option>
-        </select>
-        <select
-          aria-label="모드 필터"
-          value={filters.mode}
-          onChange={(e) => change("mode", e.target.value)}
-        >
-          <option value="">관측·차단 전체</option>
-          <option value="observe">관측</option>
-          <option value="block">차단</option>
-        </select>
-      </div>
-      <SessionTable
-        rows={filtered.slice(currentPage * size, (currentPage + 1) * size)}
-        open={open}
-      />
-      <div className="pagination">
-        <span>
-          총 {number(filtered.length)}개 · {currentPage + 1} /{" "}
-          {Math.max(1, Math.ceil(filtered.length / size))} 페이지
-        </span>
-        <div>
-          <button
-            aria-label="이전 페이지"
-            disabled={currentPage === 0}
-            onClick={() => setPage(currentPage - 1)}
-          >
-            <ChevronLeft size={15} />
-          </button>
-          <button
-            aria-label="다음 페이지"
-            disabled={(currentPage + 1) * size >= filtered.length}
-            onClick={() => setPage(currentPage + 1)}
-          >
-            <ChevronRight size={15} />
-          </button>
-        </div>
-      </div>
-    </>
-  );
-}
-
-export function Sessions({ data, selectedId, open }) {
-  const selected =
-    data.sessions.find((s) => s.id === selectedId) ||
-    (!selectedId ? data.sessions[0] : null);
-  return (
-    <div className="stack">
-      <Panel
-        title="세션 선택"
-        subtitle="각 단계의 작업·테스트·판정 근거를 재생합니다."
-      >
-        <select
-          className="wide-select"
-          aria-label="재생할 세션"
-          value={selected?.id || ""}
-          onChange={(e) => open(e.target.value)}
-        >
-          {!selected && <option value="">세션을 찾을 수 없습니다</option>}
-          {data.sessions.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.task_name} · {label(s.variant)} · {label(s.mode)} · {s.short}
-            </option>
-          ))}
-        </select>
-      </Panel>
-      {selected ? (
-        <SessionViewer
-          key={`${data.api}:${selected.id}`}
-          session={selected}
-          api={data.api}
-          issueDefs={data.issue_defs}
-        />
-      ) : (
-        <Empty title="선택한 세션을 찾을 수 없습니다" />
-      )}
-    </div>
-  );
-}
-
-function SessionViewer({ session, api = false, issueDefs }) {
+export function SessionViewer({ session, api = false, issueDefs }) {
   const resource = useResource(
     async (signal) => {
       if (!api || session.loaded) return session;
@@ -542,7 +301,7 @@ function SessionViewer({ session, api = false, issueDefs }) {
 }
 // C-19-9b: the cumulative token bar. The first STOP step is marked and the steps after it are a different colour
 // (the tokens a STOP would have saved). A step without a measured value has no bar height and says so.
-function TokenChart({ steps }) {
+export function TokenChart({ steps }) {
   const max = Math.max(1, ...steps.map((s) => s.cum || 0));
   const stop = steps.find((s) => s.stop)?.n;
   return (
@@ -685,11 +444,13 @@ function StepTable({ steps, selected, onSelect, utteranceLog }) {
   );
 }
 
-export function Compare({ data, open }) {
+export function Compare({ data, open, task: initial }) {
   const tasks = Object.entries(data.task_names).filter(([id]) =>
     data.sessions.some((s) => s.task === id),
   );
-  const [task, setTask] = useState(tasks[0]?.[0]);
+  const [task, setTask] = useState(
+    tasks.some(([id]) => id === initial) ? initial : tasks[0]?.[0],
+  );
   const options = (variant) =>
     data.sessions.filter(
       (s) => s.task === task && s.variant === variant && s.mode === "observe",
@@ -761,7 +522,7 @@ export function Compare({ data, open }) {
                   ]}
                 />
                 <button onClick={() => open(s.id)}>
-                  세션 재생으로 보기
+                  세션 상세로 보기
                   <ArrowRight size={15} />
                 </button>
               </>
@@ -905,48 +666,35 @@ export function Statistics({ data }) {
   );
 }
 
-export function SystemPage({ data }) {
+// C-19-16 : the old 시스템 구조 screen in three parts — the flow (문서), the judgement set-up (판정 정책) and the
+// connection contract with an observation example (연동 · SDK).
+export function SystemPage({ data, part }) {
   const s = data.system;
-  return (
-    <div className="stack">
+  if (part === "criteria")
+    return (
       <Panel
-        title="요청과 관측의 흐름"
-        subtitle="기존 프록시·판정기·저장소 구성은 유지합니다."
+        title="판정 구성"
+        subtitle="동결된 판정 기준입니다. 화면에서 바꾸지 않습니다."
       >
-        <div className="architecture">
-          {[
-            [Workflow, "멀티에이전트", "작업 실행 · 테스트"],
-            [ShieldCheck, "Guardrail 프록시", "모델 요청 관측 · 차단"],
-            [Layers, "업스트림 모델", s.model],
-            [Database, "실험 기록", "PostgreSQL · 구조화 기록"],
-          ].map(([Icon, title, sub], i) => (
-            <div className="architecture-node" key={title}>
-              <Icon size={26} />
-              <h3>{title}</h3>
-              <p>{sub}</p>
-              {i < 3 && <ArrowRight className="architecture-arrow" size={20} />}
-            </div>
-          ))}
-        </div>
-        <p className="muted">
-          실행기가 관측 API로 작업 근거를 보내고, 대시보드는 조회 API로 기록을
-          읽습니다.
-        </p>
+        <KeyValue
+          entries={[
+            ["교착 기준", s.criteria_version],
+            ["진행 판정", s.progress_version],
+            ["설명 버전", s.explanation_version],
+            ["연속 단계 n", s.n],
+            ["정체 기준 k", s.k],
+            ["차단 상태 코드", s.block_status],
+          ]}
+        />
       </Panel>
-      <div className="grid-two">
-        <Panel title="판정 구성">
-          <KeyValue
-            entries={[
-              ["교착 기준", s.criteria_version],
-              ["진행 판정", s.progress_version],
-              ["설명 버전", s.explanation_version],
-              ["연속 단계 n", s.n],
-              ["정체 기준 k", s.k],
-              ["차단 상태 코드", s.block_status],
-            ]}
-          />
-        </Panel>
-        <Panel title="연결 계약">
+    );
+  if (part === "contract")
+    return (
+      <>
+        <Panel
+          title="연결 계약"
+          subtitle="에이전트가 MAG 를 거칠 때 쓰는 경로와 헤더입니다."
+        >
           <KeyValue
             entries={[
               ["모델 요청", s.chat_route],
@@ -954,18 +702,40 @@ export function SystemPage({ data }) {
               ["관측 전송", s.observation_route],
               ["세션 헤더", s.session_header],
               ["턴 헤더", s.turn_header],
-              ["관측 / 차단 포트", `${s.port_observe} / ${s.port_block}`],
+              ["관측 / 차단 포트 (데모 실험)", `${s.port_observe} / ${s.port_block}`],
             ]}
           />
         </Panel>
-      </div>
-      <Panel
-        title="관측 요청 예시"
-        subtitle={`스키마 검증 ${data.example?.schema_checked ? "확인됨" : "미확인"} · 실제 기록의 구조화 값`}
-      >
-        <JsonView value={data.example?.body || {}} />
-      </Panel>
-    </div>
+        <Panel
+          title="관측 요청 예시"
+          subtitle={`스키마 검증 ${data.example?.schema_checked ? "확인됨" : "미확인"} · 실제 기록의 구조화 값`}
+        >
+          <JsonView value={data.example?.body || {}} />
+        </Panel>
+      </>
+    );
+  return (
+    <Panel
+      title="요청과 관측의 흐름"
+      subtitle="에이전트의 모델 요청이 MAG 를 거쳐 업스트림 모델로 가고, 판정은 기록으로 남습니다."
+    >
+      <ol className="architecture">
+        {[
+          ["멀티에이전트", "작업 실행 · 테스트"],
+          ["MAG 게이트웨이", "모델 요청 관측 · 차단"],
+          ["업스트림 모델", s.model],
+          ["판정 기록", "PostgreSQL · 구조화 기록"],
+        ].map(([title, sub]) => (
+          <li className="architecture-node" key={title}>
+            <b>{title}</b>
+            <span>{sub}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="muted">
+        실행기가 관측 API로 작업 근거를 보내고, 화면은 조회 API로 기록을 읽습니다.
+      </p>
+    </Panel>
   );
 }
 
@@ -995,27 +765,39 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 print("MAG 세션 ID:", session_id)`;
 
-export function Guide({ data, open }) {
+// PR #6 : the connection guide (상세 7 단계 · 요약). C-19-16 : it sits whole on 연동 · SDK ; the reading notes and
+// the representative session go to 문서 › 사용 가이드 (part="reading").
+export function Guide({ part, open, representative }) {
   const origin = siteOrigin();
-  return (
-    <div className="stack">
-      <GuideQuickstart origin={origin} example={MAG_PYTHON_EXAMPLE.replace("https://mag.ai.kr", origin)} />
+  if (part === "reading")
+    return (
       <Panel title="판정 결과를 읽을 때">
-        <div className="grid-two">
-          <div className="notice">
+        <ul className="reading">
+          <li>
             STOP은 자동 규칙의 신호입니다. 성공한 정상판에 STOP이 나면 오탐으로 집계합니다.
             쟁점 감소만으로 해결이 증명되지는 않습니다. 작업·테스트 근거를 함께 확인하세요.
-          </div>
-          <div className="notice">
+          </li>
+          <li>
             이 데모의 교착판은 의도적으로 유도한 실험입니다. 현재 수치를 일반적인
             에이전트 탐지 성능으로 확장하지 마세요.
-          </div>
-        </div>
-        <button className="primary" onClick={() => open(data.guide_session || data.sessions[0]?.id)}>
-          대표 세션 재생 <ArrowRight size={15} />
-        </button>
+          </li>
+          <li>
+            관측의 절감은 STOP 에서 멈췄다면의 추정이고, 차단의 절감은 실제로 막은 뒤의
+            사용량입니다. 둘을 나눠서 봅니다.
+          </li>
+        </ul>
+        {representative && (
+          <button className="primary" onClick={() => open(representative)}>
+            대표 세션 보기 <ArrowRight size={15} />
+          </button>
+        )}
       </Panel>
-    </div>
+    );
+  return (
+    <GuideQuickstart
+      origin={origin}
+      example={MAG_PYTHON_EXAMPLE.replace("https://mag.ai.kr", origin)}
+    />
   );
 }
 export function LivePage({ preview }) {

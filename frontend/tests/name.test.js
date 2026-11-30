@@ -10,6 +10,8 @@ const screens = {
   "Login.jsx": read("../src/Login.jsx"),
   "pages.jsx": read("../src/pages.jsx"),
   "components.jsx": read("../src/components.jsx"),
+  "screens.jsx": read("../src/screens.jsx"),
+  "sessions.jsx": read("../src/sessions.jsx"),
   "login.html": read("../../backend/templates/login.html"),
 };
 
