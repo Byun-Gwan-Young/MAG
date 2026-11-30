@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
+import GuideQuickstart from "./GuideQuickstart.jsx";
 import {
   Activity,
   ArrowDown,
@@ -969,90 +970,54 @@ export function SystemPage({ data }) {
 }
 
 // C-19-9: the service gateway on this site's own address (Caddy routes /v1/* and /sessions/* to it).
-const GATEWAY_KEY_HEADER = "X-Guardrail-Key";
 const siteOrigin = () =>
   typeof location === "undefined" ? "https://mag.ai.kr" : location.origin;
 
+const MAG_PYTHON_EXAMPLE = `import os
+from uuid import uuid4
+from openai import OpenAI
+
+# 에이전트 작업을 시작할 때 한 번 만들고, 같은 작업 동안 재사용합니다.
+session_id = str(uuid4())
+client = OpenAI(
+    base_url="https://mag.ai.kr/v1",
+    api_key=os.environ["LLM_API_KEY"],
+    default_headers={
+        "X-Guardrail-Key": os.environ["MAG_API_KEY"],
+        "X-Guardrail-Session": session_id,
+    },
+)
+
+response = client.chat.completions.create(
+    model=os.environ["LLM_MODEL"],
+    messages=[{"role": "user", "content": "연결 확인이라고 답해 주세요."}],
+)
+print(response.choices[0].message.content)
+print("MAG 세션 ID:", session_id)`;
+
 export function Guide({ data, open }) {
   const origin = siteOrigin();
-  const steps = [
-    [
-      "프로젝트 만들기",
-      "프로젝트 메뉴에서 이름, 관측·차단 모드와 LLM 제공자를 선택하세요. 본인 소유의 프로젝트만 조회됩니다.",
-    ],
-    [
-      "API 키 발급",
-      "API 키 메뉴에서 프로젝트를 고르고 키 이름을 넣어 발급하세요. 키 원문은 발급할 때 한 번만 보이므로 바로 복사해 두고, 필요 없어진 키는 폐기하세요.",
-      null,
-      "#keys",
-    ],
-    [
-      "모델 호출 주소 연결",
-      `에이전트의 OpenAI 호환 base_url 을 ${origin}/v1 로 바꾸고, 요청마다 ${GATEWAY_KEY_HEADER} 헤더에 발급받은 MAG 키를, ${data.system.session_header} 헤더에 세션 이름을 넣습니다. LLM 키는 프로젝트에서 고른 제공자의 키를 그대로 Authorization 헤더에 넣으세요 — MAG 는 그 키를 저장하지 않고 전달만 합니다. 이 화면에서 실행기를 시작하지 않습니다.`,
-    ],
-    [
-      "작업 근거 전송",
-      `실행기가 단계마다 ${origin}${data.system.observation_route} 로 테스트와 구조화 보고를 보냅니다 (같은 ${GATEWAY_KEY_HEADER} · ${data.system.session_header} 헤더). 판정과 STOP 원인 문장은 실시간 모니터에 바로 쌓입니다.`,
-      null,
-      "#live",
-    ],
-    [
-      "기록과 판정 확인",
-      "세션 재생에서 STOP 원인, 테스트, 파일 변화와 미해결 쟁점을 함께 확인합니다.",
-    ],
-    [
-      "관측과 차단 비교",
-      "관측의 추정 절감과 차단의 실제 사용량 차이를 구분하고, 정상판 오탐도 함께 살펴보세요.",
-    ],
-  ];
   return (
     <div className="stack">
-      <Panel
-        title="실험을 살펴보는 여섯 단계"
-        subtitle="설정부터 기록 확인까지, 현재 제공되는 기능을 기준으로 안내합니다."
-      >
-        <div className="guide-steps">
-          {steps.map(([title, text, pending, link], i) => (
-            <div key={title}>
-              <span>{String(i + 1).padStart(2, "0")}</span>
-              <div>
-                <h3>
-                  {title} {pending && <span className="badge">{pending}</span>}
-                </h3>
-                <p>{text}</p>
-                {link && (
-                  <a href={link}>
-                    바로 가기 <ArrowRight size={13} />
-                  </a>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-        <button
-          className="primary"
-          onClick={() => open(data.guide_session || data.sessions[0]?.id)}
-        >
-          대표 세션 재생
-          <ArrowRight size={15} />
-        </button>
-      </Panel>
+      <GuideQuickstart origin={origin} example={MAG_PYTHON_EXAMPLE.replace("https://mag.ai.kr", origin)} />
       <Panel title="판정 결과를 읽을 때">
         <div className="grid-two">
           <div className="notice">
-            STOP은 자동 규칙의 신호입니다. 성공한 정상판에 STOP이 나면 오탐으로
-            집계합니다. 쟁점 감소만으로 해결이 증명되지는 않습니다.
+            STOP은 자동 규칙의 신호입니다. 성공한 정상판에 STOP이 나면 오탐으로 집계합니다.
+            쟁점 감소만으로 해결이 증명되지는 않습니다. 작업·테스트 근거를 함께 확인하세요.
           </div>
           <div className="notice">
-            이 데모의 교착판은 의도적으로 유도한 실험입니다. 현재 수치를
-            일반적인 에이전트 탐지 성능으로 확장하지 마세요.
+            이 데모의 교착판은 의도적으로 유도한 실험입니다. 현재 수치를 일반적인
+            에이전트 탐지 성능으로 확장하지 마세요.
           </div>
         </div>
+        <button className="primary" onClick={() => open(data.guide_session || data.sessions[0]?.id)}>
+          대표 세션 재생 <ArrowRight size={15} />
+        </button>
       </Panel>
     </div>
   );
 }
-
 export function LivePage({ preview }) {
   const [rows, setRows] = useState([]);
   const [error, setError] = useState(null);
