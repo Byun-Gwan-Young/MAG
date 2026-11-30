@@ -77,25 +77,29 @@
 
 ## 이 폴더 바로 아래의 문서 (2026-09 초기 작업)
 
-인수인계(2026-09-15) 무렵의 단계별 메모입니다. 이번에는 옮기지 않았습니다 : 일부는 다른 파일이 경로로 가리키고 (DM-84 ①), 참조가 0 건인 8 개는 옮기는 명령이 보류됐습니다 (`reports/c19-5/moves.md`). 정리는 발표 뒤 재배치 때 합니다 (DM-84 ⑦).
+인수인계(2026-09-15) 무렵의 단계별 메모입니다. 다른 파일이 경로로 가리키는 9 개는 이 자리에 두고 (DM-84 ①), 참조가 없던 8 개는 [`early/`](early/) 로 옮겼습니다 (C-19-14). 한글 이름 사본 `S3-C-기존로그적용결과.md` 는 영문본과 바이트가 같아 지웠습니다 (DM-86 ②).
 
 | 문서 | 내용 |
 |---|---|
 | [`deadlock_criteria.md`](deadlock_criteria.md) | 교착 판정 기준 사전 고정 v0.1 |
-| [`S1-session-isolation.md`](S1-session-isolation.md) | S1 세션 격리 — 재시작 복원 |
 | [`S2-experiment-recording.md`](S2-experiment-recording.md) | S2 실험 조건 기록과 healthz |
 | [`S3-A-progress.md`](S3-A-progress.md) | S3-A 진전도 관측 — 구현과 사용 계약 |
-| [`S3-B-runner-review.md`](S3-B-runner-review.md) | S3-B A-1 실행기 구현 검토 |
-| [`S3-C-legacy-results.md`](S3-C-legacy-results.md) | S3-C 기존 로그에 v0.1 적용 결과 |
-| `S3-C-기존로그적용결과.md` | 위 `S3-C-legacy-results.md` 와 바이트가 같은 사본 (한글 이름) |
-| [`scenario_schema.md`](scenario_schema.md) | scenario-v1 스키마 첫 검토 |
-| [`A-1-review.md`](A-1-review.md) | A-1 검토용 요약 |
 | [`A1-preflight.md`](A1-preflight.md) | A-1 단계별 실행 점검표 |
-| [`A1-revision2-budget.md`](A1-revision2-budget.md) | 인수인계 점검과 A-1 revision 2 예산 |
 | [`A1-strict-preflight-and-fallback.md`](A1-strict-preflight-and-fallback.md) | strict 검증 준비 |
 | [`A1-strict-implementation.md`](A1-strict-implementation.md) | A-1 strict 최종 보고 적용 |
-| [`A1-tool-failure-recovery.md`](A1-tool-failure-recovery.md) | A-1 step 1 도구 오류 증거와 수정 |
 | [`P0-1-replay-protocol.md`](P0-1-replay-protocol.md) | P0-1 replay 사전 판독 규칙 |
-| [`P0-2-replay-protocol.md`](P0-2-replay-protocol.md) | P0-2 오프라인 적용 범위 |
 | [`management-api.md`](management-api.md) | 관리 API 목록 (S3-A 시점) |
 | [`discrepancies.md`](discrepancies.md) | 문서와 구현의 불일치 기록 |
+
+### early — 참조가 없던 초기 메모
+
+| 문서 | 내용 |
+|---|---|
+| [`early/S1-session-isolation.md`](early/S1-session-isolation.md) | S1 세션 격리 — 재시작 복원 |
+| [`early/S3-B-runner-review.md`](early/S3-B-runner-review.md) | S3-B A-1 실행기 구현 검토 |
+| [`early/S3-C-legacy-results.md`](early/S3-C-legacy-results.md) | S3-C 기존 로그에 v0.1 적용 결과 (본문의 `deadlock_log.json` · `termination_failure.json` 은 지금 `archive/groq-early/`) |
+| [`early/scenario_schema.md`](early/scenario_schema.md) | scenario-v1 스키마 첫 검토 |
+| [`early/A-1-review.md`](early/A-1-review.md) | A-1 검토용 요약 |
+| [`early/A1-revision2-budget.md`](early/A1-revision2-budget.md) | 인수인계 점검과 A-1 revision 2 예산 |
+| [`early/A1-tool-failure-recovery.md`](early/A1-tool-failure-recovery.md) | A-1 step 1 도구 오류 증거와 수정 |
+| [`early/P0-2-replay-protocol.md`](early/P0-2-replay-protocol.md) | P0-2 오프라인 적용 범위 |

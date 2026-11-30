@@ -497,11 +497,8 @@ AI-agent-guardrail-harness/
 ├── guardrail-deadlock-v0.2-kmu.yaml       데이터셋 v0.2 프록시 설정 (계명대 게이트웨이)
 ├── guardrail-deadlock-v0.2.yaml           v0.2 프록시 설정 (초기 Groq)
 ├── guardrail.yaml                         기본 프록시 설정 (v0.1)
-├── test.py                                초기 Groq 연결 시험 스크립트 (외부 호출)
-├── models.py                              초기 Groq 모델 목록 조회 (외부 호출)
-├── deadlock_test.py                       초기 AutoGen 교착 재현 스크립트 (외부 호출)
-├── deadlock_log.json                      초기 실험 로그 — 교착
-├── termination_failure.json               초기 실험 로그 — 종료 실패
+├── archive/                               쓰지 않는 파일 보관 (지우지 않음)
+│   └── groq-early/                          초기 Groq 시험 스크립트 · 대화 로그 (외부 호출)
 ├── frontend/                              React 화면 (Vite) — 대시보드 · 재생 · 비교 · 통계 · 로그인 · 프로젝트 — frontend/README.md
 ├── experiments/                           실행기
 │   ├── run_scenario.py                      시나리오 한 세션 실행 (CLI)

@@ -39,7 +39,7 @@
 | [`analyze_c14.py`](analyze_c14.py) | A-1-v4 재검증 근거 (C-14). 추론은 크기만 셈 | `reports/a-1-v4/c14-report.md` 참고 |
 | [`estimate_v10_context.py`](estimate_v10_context.py) | 프로토콜 v10 최종 보고 입력 크기 추정 | `venv/bin/python -B tools/estimate_v10_context.py <세션 ID>` |
 | [`audit_tool_execution_errors.py`](audit_tool_execution_errors.py) | 도구 오류 step 감사 (G0-6) | `venv/bin/python -B tools/audit_tool_execution_errors.py --output /tmp/audit.json` |
-| [`evaluate_legacy_criteria.py`](evaluate_legacy_criteria.py) | 초기 대화형 로그에 v0.1 기준 적용 (S3-C) | `venv/bin/python -B tools/evaluate_legacy_criteria.py --deadlock deadlock_log.json --termination termination_failure.json --termination-declaration-turn <턴> --output /tmp/legacy.json` |
+| [`evaluate_legacy_criteria.py`](evaluate_legacy_criteria.py) | 초기 대화형 로그에 v0.1 기준 적용 (S3-C) | `venv/bin/python -B tools/evaluate_legacy_criteria.py --deadlock archive/groq-early/deadlock_log.json --termination archive/groq-early/termination_failure.json --termination-declaration-turn <턴> --output /tmp/legacy.json` |
 | [`replay_role_progress.py`](replay_role_progress.py) | P0-1 역할별 진전도 replay | `reports/p0-1/comparison.md` 참고 |
 | [`replay_preserved_observations.py`](replay_preserved_observations.py) | P0-2 보존 관측 3 단계 replay | `reports/p0-2/comparison.md` 참고 |
 | [`p0_4_info_items_options.py`](p0_4_info_items_options.py) | P0-4 `info_items` 선택지 비교 | `venv/bin/python -B tools/p0_4_info_items_options.py --output /tmp/p0-4.json` |
