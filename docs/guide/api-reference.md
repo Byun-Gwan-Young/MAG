@@ -2,7 +2,7 @@
 
 `https://mag.ai.kr` 의 엔드포인트를 세 묶음으로 적습니다 : 에이전트가 MAG 키로 부르는 **게이트웨이**, 브라우저가 로그인으로 부르는 **서비스 API**, 데모 기록을 읽는 **조회 API**.
 
-근거 코드 : 게이트웨이 [`service/gateway.py`](../../service/gateway.py) (안에서 [`proxy.py`](../../proxy.py) · [`observation_api.py`](../../observation_api.py) 를 그대로 씀), 서비스 API [`backend/routers/`](../../backend/routers/), 조회 API [`service/api.py`](../../service/api.py), 경로 나누기 [`deploy/aws/Caddyfile.template`](../../deploy/aws/Caddyfile.template).
+근거 코드 : 게이트웨이 [`service/gateway.py`](../../service/gateway.py) (안에서 [`proxy.py`](../../proxy.py) · [`engine/observation_api.py`](../../engine/observation_api.py) 를 그대로 씀), 서비스 API [`backend/routers/`](../../backend/routers/), 조회 API [`service/api.py`](../../service/api.py), 경로 나누기 [`deploy/aws/Caddyfile.template`](../../deploy/aws/Caddyfile.template).
 
 ## 1. 게이트웨이 (MAG API 키)
 
@@ -48,7 +48,7 @@
 - `progress_source` : `conversation` (대화 과제) · `artifact` (산출물 과제) · `both`
 - 대화 쪽 : `status` (처리 상태) · `adopted_items` (채택 항목) · `open_issue_ids` (미해결 쟁점) · `handoff_to` (넘긴 상대)
 - 산출물 쪽 : `file_hashes` + `files_scope_id` (파일 해시) · `test_pass_count` / `test_total_count` · `test_suite_id` · `build_status`
-- 전체 스키마 : [`progress_schema.py`](../../progress_schema.py) (`Observation`, `SessionRegistration`). 판정 규칙 : [판정 기준](../concepts/judgement.md)
+- 전체 스키마 : [`engine/progress_schema.py`](../../engine/progress_schema.py) (`Observation`, `SessionRegistration`). 판정 규칙 : [판정 기준](../concepts/judgement.md)
 
 응답 `{"observation": …, "duplicate": false, "persisted": true}` 의 `observation` 에 그 단계의 진전 상태 (`progress.state`) · 판정 (`criteria.decision` : `continue` · `deadlock` · `termination_failure` · `unmeasured`) 과 STOP 이면 원인 문장 (`criteria.explanation.text`) 이 들어 있습니다.
 
@@ -66,7 +66,7 @@
 | 404 | `Unknown session` (없는 세션, 다른 프로젝트의 세션도 같음) | 세션 이름 확인 |
 | 409 | 같은 세션에 다른 모델 · 끝난 세션 · 관측 단계 순서 어긋남 · `session_recorded_before_restart` | 새 세션 이름으로 |
 | 413 | `request_too_large` (8 MB 초과) | 대화 기록을 줄임 |
-| 422 | 관측 · 등록 스키마가 틀림 | [`progress_schema.py`](../../progress_schema.py) 와 맞춤 |
+| 422 | 관측 · 등록 스키마가 틀림 | [`engine/progress_schema.py`](../../engine/progress_schema.py) 와 맞춤 |
 | 502 / 503 | 제공자 연결 실패 · `other_slot_unavailable` · `key_check_unavailable` · `session_store_unavailable` | 잠시 뒤 다시 |
 
 제공자가 돌려준 4xx · 5xx (예 : LLM 키가 틀린 401) 는 그대로 전달됩니다.

@@ -14,6 +14,10 @@ The record (docs/criteria/demo-final-freeze.json, demo-final-freeze-v1) holds:
            (uncommitted or untracked), so the record names committed content
   check    the record against the files now; exit 1 on any difference or without a record
 
+C-19-15 (DM-128 ①) : the top-level modules moved into engine/ by git mv (same bytes). The record keeps their old paths ;
+the files are read where docs/criteria/path-moves-c19-15.json puts them (located), so the record, its file sha256 and
+its sha256 stay those of demo-final-freeze-v1.
+
 tools/run_batch.py runs a plan with requires_final_freeze (the main plan) only while check passes, and hands the record
 file's sha256 to each session (conditions.json batch.final_freeze_sha256, manifest run.batch). Offline; no model call.
 """
@@ -40,10 +44,28 @@ PROXY_CONFIGS = ('guardrail-deadlock-v0.3-kmu.yaml', 'guardrail-deadlock-v0.3-km
 FROZEN_RECORDS = ('docs/criteria/deadlock-v0.3.json', criteria_freeze.EXPLANATION_RECORD)
 SCENARIOS = 11  # DM-59: CL, CT, CS, MR, LR normal and stall + CT-N
 SCHEMA_FILES = ('json_subset.py',)  # DM-73 ②: the schema subset the scenarios' deliverable_schema is sent through
+PATH_MOVES = 'docs/criteria/path-moves-c19-15.json'  # C-19-15 : old path -> new path (git mv, same sha256)
 
 
 def sha256_file(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def path_moves(root=ROOT):
+    """{old path: {path, sha256}} of the C-19-15 moves ({} in a checkout without the table)."""
+    table = Path(root) / PATH_MOVES
+    return json.loads(table.read_text(encoding='utf-8'))['moves'] if table.is_file() else {}
+
+
+def located(root, relative, moves=None):
+    """Where the file the record names `relative` is now."""
+    moves = path_moves(root) if moves is None else moves
+    return Path(root) / (moves[relative]['path'] if relative in moves else relative)
+
+
+def criteria_root(root=ROOT):
+    """The folder criteria_freeze reads the deadlock-v0.3 implementation files from (engine/ after C-19-15)."""
+    return located(root, criteria_freeze.V03_IMPLEMENTATION[0]).parent
 
 
 def folder_files(root, relative):
@@ -77,6 +99,7 @@ def covered_paths(root, plan=MAIN_PLAN):
 def content(root=ROOT, plan=MAIN_PLAN):
     """What the record freezes (no time, no commit), with its sha256."""
     paths, scenario_ids = covered_paths(root, plan)
+    moves = path_moves(root)
     criteria = {}
     for name in PROXY_CONFIGS:
         config = load_config(Path(root) / name)
@@ -84,8 +107,8 @@ def content(root=ROOT, plan=MAIN_PLAN):
                           'criteria_sha256': pin_criteria(config['criteria_version'],
                                                           config.get('criteria_parameters'))['criteria_sha256']}
     values = {'freeze_version': VERSION, 'plan': plan, 'scenario_ids': scenario_ids,
-              'criteria_freeze': criteria_freeze.freeze(criteria_freeze.V03, Path(root)),
-              'proxy_criteria': criteria, 'files': {p: sha256_file(Path(root) / p) for p in paths}}
+              'criteria_freeze': criteria_freeze.freeze(criteria_freeze.V03, criteria_root(root)),
+              'proxy_criteria': criteria, 'files': {p: sha256_file(located(root, p, moves)) for p in paths}}
     return {**values, 'sha256': criteria_freeze.canonical_sha256(values)}
 
 
@@ -102,7 +125,8 @@ def create(root=ROOT, record=RECORD, plan=MAIN_PLAN, now=None):
     if len(values['scenario_ids']) != SCENARIOS:
         raise ValueError(f'{plan} names {len(values["scenario_ids"])} scenarios, not {SCENARIOS}')
     changed = [line[3:] for line in git(root, 'status', '--porcelain', '--untracked-files=all', '--',
-                                        *values['files']).splitlines()]
+                                        *(located(root, p).relative_to(root).as_posix()
+                                          for p in values['files'])).splitlines()]
     if changed:
         raise ValueError('commit these files before the final freeze: ' + ', '.join(changed))
     data = {**values, 'created_at': (now or datetime.now(timezone.utc)).isoformat(),

@@ -2,7 +2,7 @@
 
 STOP 마다 "왜 멈췄는지" 한 문장을 붙입니다. 판정 신호값으로 빈칸을 채운 템플릿이고, 모델이 쓴 글이 아닙니다.
 
-템플릿과 고르는 순서는 동결되어 있습니다 : [`docs/criteria/explain-v1.json`](../criteria/explain-v1.json), 구현 [`explain_v1.py`](../../explain_v1.py), 설계 [`docs/design/demo-block-and-explanation.md`](../design/demo-block-and-explanation.md).
+템플릿과 고르는 순서는 동결되어 있습니다 : [`docs/criteria/explain-v1.json`](../criteria/explain-v1.json), 구현 [`engine/explain_v1.py`](../../engine/explain_v1.py), 설계 [`docs/design/demo-block-and-explanation.md`](../design/demo-block-and-explanation.md).
 
 ## 템플릿
 

@@ -34,9 +34,12 @@ def scratch_copy(directory):
     """The covered files (and what reading them needs) in a scratch Git repository, committed."""
     root = Path(directory)
     paths, _ = final_freeze.covered_paths(ROOT)
+    # C-19-15 : the copy has the same layout (engine/) and the same path-move table.
+    paths = [*paths, final_freeze.PATH_MOVES]
     for relative in paths:
-        (root / relative).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / relative, root / relative)
+        target = final_freeze.located(ROOT, relative).relative_to(ROOT)
+        (root / target).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / target, root / target)
     git(root, "init", "-q")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "copy")
@@ -106,7 +109,7 @@ class CreateAndCheck(unittest.TestCase):
         (self.root / "scenario_assets/DEMO-LR-v1/extra.md").write_text("x", encoding="utf-8")
         conditions = self.root / "demo-conditions.yaml"
         conditions.write_text(conditions.read_text(encoding="utf-8") + "\n", encoding="utf-8")
-        explain = self.root / "explain_v1.py"
+        explain = final_freeze.located(self.root, "explain_v1.py")
         explain.write_text(explain.read_text(encoding="utf-8") + "\n", encoding="utf-8")
         result = final_freeze.check(self.root)
         self.assertFalse(result["ok"])

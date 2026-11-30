@@ -30,7 +30,8 @@ explanation_record = criteria_freeze.explanation_record
 def snapshot(pin, root=ROOT):
     if pin["criteria_version"] != V03:
         return pin
-    return {**pin, "implementation_sha256": criteria_freeze.implementation_sha256(root),
+    from tools.final_freeze import criteria_root  # C-19-15 : the implementation files are in engine/
+    return {**pin, "implementation_sha256": criteria_freeze.implementation_sha256(criteria_root(root)),
             "explanation_record": EXPLANATION_RECORD,
             "explanation_templates_sha256": explanation_record()["templates_sha256"]}
 

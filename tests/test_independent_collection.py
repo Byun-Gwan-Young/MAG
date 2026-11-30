@@ -15,6 +15,7 @@ from progress_schema import Observation
 from proxy import create_app
 from test_role_progress import obs
 import test_tool_recovery as recovery
+from tools.final_freeze import located  # C-19-15 : old path -> engine/ (path-moves-c19-15.json)
 
 ROOT = Path(__file__).resolve().parents[1]
 VALUE = dict(narrative='recovered report',open_issue_ids=[],info_items=None,completion_declared=False)
@@ -84,7 +85,7 @@ class FinalEvidenceTests(unittest.TestCase):
     def test_protected_calculators_model_contract_and_original_reports_unchanged(self):
         hashes=json.loads((ROOT/'tests/fixtures/p0-2-protected-files.json').read_text())
         for path,expected in hashes.items():
-            self.assertEqual(hashlib.sha256((ROOT/path).read_bytes()).hexdigest(),expected,path)
+            self.assertEqual(hashlib.sha256(located(ROOT,path).read_bytes()).hexdigest(),expected,path)
 
     def test_default_policy_and_protocol_are_new(self):
         self.assertEqual(DEFAULT_POLICY,INDEPENDENT)

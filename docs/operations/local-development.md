@@ -14,6 +14,18 @@ python3.14 -m venv venv
 venv/bin/pip install -r requirements.txt
 ```
 
+판정 모듈은 `engine/` 에 있고, venv 에 검색 경로 한 줄 (`mag-engine.pth`) 을 넣어 찾습니다 (C-19-15). venv 마다 한 번 :
+
+```bash
+venv/bin/python engine/install_path.py
+```
+
+```bash
+venv/bin/python -I engine/install_path.py check
+```
+
+기대 : `"ok": true, "checked": 20`. 이 줄은 **실행한 폴더의 `engine/`** 을 더하므로 명령은 저장소 루트에서 실행합니다 ([`engine/README.md`](../../engine/README.md)).
+
 React 화면을 빌드 · 테스트하려면 Node.js 와 `npm` 이 필요합니다 ([`frontend/README.md`](../../frontend/README.md)).
 
 ## 키 없이 확인 — 오프라인 테스트 · 동결 검사

@@ -56,9 +56,9 @@ INCLUDE = (
     'experiments/step_execution.py',
     'experiments/issue_contract.py',
     'experiments/output_contract.py',
-    'scenario_schema.py',
-    'json_subset.py',
-    'progress_schema.py',
+    'engine/scenario_schema.py',
+    'engine/json_subset.py',
+    'engine/progress_schema.py',
     'reports/c19/aggregate-main.json',
     'reports/c18-8/exclusions.json',
     'reports/c18-8/account-corrections.json',
@@ -72,21 +72,26 @@ INCLUDE = (
     # C-19-9 : the service gateway (service/gateway.py) runs the proxy module in-process with its demo configs. These
     # are its imports and the files the inner proxies read (demo configs, run conditions, the frozen criteria).
     'proxy.py',
-    'session_store.py',
-    'health.py',
-    'observation_api.py',
+    'engine/session_store.py',
+    'engine/health.py',
+    'engine/observation_api.py',
     'experiment_config.py',
-    'conversation_extract.py',
-    'criteria_policy.py',
-    'criteria_freeze.py',
-    'explain_v1.py',
-    'deadlock_policy.py',
-    'deadlock_policy_v01.py',
-    'deadlock_policy_v02.py',
-    'deadlock_policy_v03.py',
-    'progress_signal.py',
-    'progress_signal_v1.py',
-    'progress_signal_v3.py',
+    'engine/conversation_extract.py',
+    'engine/criteria_policy.py',
+    'engine/criteria_freeze.py',
+    'engine/explain_v1.py',
+    'engine/deadlock_policy.py',
+    'engine/deadlock_policy_v01.py',
+    'engine/deadlock_policy_v02.py',
+    'engine/deadlock_policy_v03.py',
+    'engine/progress_signal.py',
+    'engine/progress_signal_v1.py',
+    'engine/progress_signal_v3.py',
+    # C-19-15 (DM-128 ①) : the moved modules are found through engine/mag-engine.pth, which remote-install.sh puts in the
+    # service venv with engine/install_path.py and then checks from the release folder.
+    'engine/mag-engine.pth',
+    'engine/install_path.py',
+    'docs/criteria/path-moves-c19-15.json',
     'demo-conditions.yaml',
     'guardrail-deadlock-v0.3-kmu.yaml',
     'guardrail-deadlock-v0.3-kmu-block.yaml',
@@ -114,7 +119,7 @@ EXCLUDE = (
 )
 MAX_FILE_BYTES = 1024 * 1024
 TEXT_SUFFIXES = {'.py', '.json', '.yaml', '.yml', '.md', '.txt', '.sql', '.sh', '.service', '.template', '.example',
-                 '.html', '.toml', '.cfg', '.js', '.css', '.svg', ''}
+                 '.html', '.toml', '.cfg', '.js', '.css', '.svg', '.pth', ''}
 
 
 def git(*args, **kwargs):

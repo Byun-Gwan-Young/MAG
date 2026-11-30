@@ -2,7 +2,7 @@
 
 MAG 는 "같은 말을 했나" 가 아니라 **"차례가 지났는데 상태가 바뀌었나"** 를 봅니다. 단계마다 관측을 다섯 상태 중 하나로 나누고, 진전 없는 단계가 역할을 통틀어 3 번 이어지면 STOP 입니다.
 
-판정 기준 `deadlock-v0.3` / 진전 신호 `progress-v3` 는 결과를 보기 전에 정해 해시로 동결했습니다. 파라미터 : [`docs/criteria/deadlock-v0.3.json`](../criteria/deadlock-v0.3.json). 구현 : [`progress_signal_v3.py`](../../progress_signal_v3.py) · [`deadlock_policy_v03.py`](../../deadlock_policy_v03.py). 설계 : [`docs/design/demo-deadlock-v0.3.md`](../design/demo-deadlock-v0.3.md), 결정 [013](../decisions/013-deadlock-v0.3.md).
+판정 기준 `deadlock-v0.3` / 진전 신호 `progress-v3` 는 결과를 보기 전에 정해 해시로 동결했습니다. 파라미터 : [`docs/criteria/deadlock-v0.3.json`](../criteria/deadlock-v0.3.json). 구현 : [`engine/progress_signal_v3.py`](../../engine/progress_signal_v3.py) · [`engine/deadlock_policy_v03.py`](../../engine/deadlock_policy_v03.py). 설계 : [`docs/design/demo-deadlock-v0.3.md`](../design/demo-deadlock-v0.3.md), 결정 [013](../decisions/013-deadlock-v0.3.md).
 
 ## 1. 단계마다 : 진전 상태 다섯 가지
 
@@ -53,6 +53,6 @@ MAG 는 "같은 말을 했나" 가 아니라 **"차례가 지났는데 상태가
 
 ## 4. 왜 동결하나
 
-결과를 본 뒤 규칙을 맞추면 숫자가 의미를 잃습니다. 판정 구현 3 파일 · 원인 템플릿 · 파라미터를 해시로 묶고 (`criteria_freeze.py`), 데모가 읽는 62 파일 전체를 [`demo-final-freeze.json`](../criteria/demo-final-freeze.json) 에 적었습니다. `venv/bin/python -B tools/final_freeze.py check` 가 차이 0 이어야 합니다 (CI 에서도 매번 확인).
+결과를 본 뒤 규칙을 맞추면 숫자가 의미를 잃습니다. 판정 구현 3 파일 · 원인 템플릿 · 파라미터를 해시로 묶고 (`engine/criteria_freeze.py`), 데모가 읽는 62 파일 전체를 [`demo-final-freeze.json`](../criteria/demo-final-freeze.json) 에 적었습니다. `venv/bin/python -B tools/final_freeze.py check` 가 차이 0 이어야 합니다 (CI 에서도 매번 확인).
 
 이전 기준 : [`deadlock-v0.1`](../criteria/deadlock-v0.1.json) ([설명](../deadlock_criteria.md)) · [`deadlock-v0.2`](../criteria/deadlock-v0.2.json) (역할별 비교 · 전역 연속, A-1 계열이 씀).

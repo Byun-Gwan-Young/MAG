@@ -8,7 +8,7 @@
 
 | 작업 | 내용 |
 |---|---|
-| 오프라인 테스트 · 동결 검사 | `tools/run_offline_tests.py` (키 · 네트워크 없이, 기준선 202 + 신규) → `tools/ci_check.py` (실패 · 오류 0, 네트워크 시도 0) → `tools/final_freeze.py check` |
+| 오프라인 테스트 · 동결 검사 | `engine/install_path.py` (판정 모듈 검색 경로 설치 + `check`, C-19-15) → `tools/run_offline_tests.py` (키 · 네트워크 없이, 기준선 202 + 신규) → `tools/ci_check.py` (실패 · 오류 0, 네트워크 시도 0) → `tools/final_freeze.py check` |
 | 프론트 | `npm ci` · `npm run build` · `npm test` |
 
 브랜치에 push 만 해서는 돌지 않습니다 — 풀 리퀘스트를 열면 돕니다 (배포 없음). `main` push 때는 [`deploy.yml`](../../.github/workflows/deploy.yml) 이 같은 커밋에서 이 검사를 먼저 부르고, 통과해야 배포합니다.

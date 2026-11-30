@@ -63,6 +63,8 @@ jobs:
           cache: pip
       - name: Packages (pinned)
         run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Module path (engine/, C-19-15)
+        run: python engine/install_path.py && python -I engine/install_path.py check
       - name: Server bundle (committed files only, checked)
         run: |
           python -B deploy/aws/bundle.py build --ref HEAD --out "$RUNNER_TEMP/bundle" > "$RUNNER_TEMP/bundle-summary.json" \
