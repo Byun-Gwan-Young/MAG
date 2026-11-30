@@ -9,7 +9,6 @@ See ``storage/README.md`` before adding commands or changing defaults.
 """
 
 import argparse
-from pathlib import Path
 
 from storage.accounts import allow_email, list_allowed_emails, remove_email
 from storage.db import get_project_id

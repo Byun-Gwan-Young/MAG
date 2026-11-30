@@ -3,7 +3,6 @@ import hashlib
 import json
 from pathlib import Path
 import unittest
-from unittest.mock import patch
 import httpx
 
 from scenario_schema import Scenario, load_scenario
@@ -11,9 +10,7 @@ from experiments.issue_contract import (IssueContract, IssueContractViolation, I
                                         OPEN_ISSUE_ID_NOT_ALLOWED, V1, V2, PROTOCOL_V2, for_scenario)
 from experiments.output_contract import output_schema, strict_response_format, parse_output
 from experiments.observation_collection import INDEPENDENT, validate_final_response
-from experiments.run_scenario import CallBudget
 from progress_signal import calculate_progress
-from artifact_hook import make_observation
 from progress_schema import Observation
 import test_tool_recovery as recovery
 

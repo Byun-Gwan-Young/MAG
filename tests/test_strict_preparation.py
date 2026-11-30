@@ -6,7 +6,7 @@ import httpx
 from autogen_core.models import SystemMessage, UserMessage
 from experiments.output_contract import parse_output, output_schema
 from experiments.step_execution import final_messages
-from experiments.probe_strict_output import probe, request_body, assess
+from experiments.probe_strict_output import probe, assess
 
 VALUE = {'narrative':'probe','open_issue_ids':[],'info_items':[],'completion_declared':False}
 

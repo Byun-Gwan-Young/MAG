@@ -20,7 +20,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / 'tools'))
-from analyze_session import EDIT_TOOLS, analyse, load
+from analyze_session import analyse, load
 from scenario_schema import load_scenario
 
 PRICE_PER_M = {'prompt': 0.15, 'completion': 0.60}

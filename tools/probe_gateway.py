@@ -37,7 +37,7 @@ from experiments.dialogue_contract import for_dialogue_scenario
 from experiments.dialogue_runner import SentContract
 from experiments.issue_contract import V2, for_scenario
 from experiments.run_scenario import Workspace, role_system_message, safe_path, schema_instructions
-from experiments.step_execution import PROTOCOL_V8, PROTOCOL_V10, call_budget, final_instruction, harness_facts
+from experiments.step_execution import PROTOCOL_V8, PROTOCOL_V10, call_budget, final_instruction
 from scenario_schema import load_scenario as load_scenario_file, resolve_run_conditions
 from tools.probe_gateway_support import EXCERPT_CHARS, default_user_agent, redact
 

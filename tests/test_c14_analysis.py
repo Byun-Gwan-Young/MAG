@@ -1,8 +1,7 @@
-import copy
 import json
 import unittest
 
-from tools.analyze_c14 import thought_size, request_sizes, field_sample, metrics_evidence, developer_reads
+from tools.analyze_c14 import request_sizes, field_sample, metrics_evidence, developer_reads
 
 
 class C14EvidenceTests(unittest.TestCase):
