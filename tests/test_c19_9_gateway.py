@@ -1,7 +1,6 @@
 """C-19-9 part 1 (DM-92, DM-119) : the service gateway (service/gateway.py). Offline only : a fake upstream
 (httpx.MockTransport), fake key checks, and a fake DB whose every write first passes the real storage.live argument
 checks (the connection is stubbed out right after them)."""
-import contextlib
 import hashlib
 import io
 import json

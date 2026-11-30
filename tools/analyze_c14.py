@@ -10,7 +10,6 @@ from decimal import Decimal
 import hashlib
 import json
 from pathlib import Path
-import statistics
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]

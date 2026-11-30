@@ -7,7 +7,6 @@ no reasoning / request body / key, 7-day expiry, off deletes at once, someone el
 """
 from datetime import datetime, timedelta, timezone
 import json
-import re
 from contextlib import contextmanager
 import os
 from pathlib import Path

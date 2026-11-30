@@ -15,3 +15,6 @@ data/raw/
 # C-19-7 : AWS deploy target values (domain, server IP, SSH key path) — written by deploy/aws/provision.sh or configure.sh
 deploy/aws/target.env
 .venv/
+
+# C-19-14 (DM-86 ②) : macOS folder metadata
+.DS_Store

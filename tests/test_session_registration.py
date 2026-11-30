@@ -1,5 +1,4 @@
 """C-17-3 part 2: session registration (DM-26, DM-29, DM-35) read by progress-v3 and explain-v1."""
-import json
 from pathlib import Path
 import tempfile
 import unittest

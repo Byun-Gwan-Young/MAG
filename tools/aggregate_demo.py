@@ -42,7 +42,6 @@ from collections import Counter
 import json
 from pathlib import Path
 import statistics
-import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO_RUNS = ROOT / 'runs' / 'demo'

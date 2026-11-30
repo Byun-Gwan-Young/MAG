@@ -9,9 +9,9 @@ import httpx
 import yaml
 
 from experiment_config import DEFAULT_UPSTREAM, load_config, upstream
-from experiments.issue_contract import V2, for_scenario
+from experiments.issue_contract import V2
 from experiments.observation_collection import INDEPENDENT
-from experiments.step_execution import PROTOCOL_V7, PROTOCOL_V8
+from experiments.step_execution import PROTOCOL_V8
 from proxy import create_app
 from scenario_schema import load_scenario
 from tools import probe_gateway as probe

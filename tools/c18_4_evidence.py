@@ -13,7 +13,6 @@ gate reasons are shown.
 """
 import argparse
 import collections
-import copy
 import importlib.util
 import json
 from pathlib import Path

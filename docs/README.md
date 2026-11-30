@@ -1,13 +1,55 @@
 # docs — 문서
 
+처음이면 **사용 가이드** 부터, 판정이 어떻게 도는지는 **개념**, 서버는 **운영**, 숫자의 근거는 **연구** 를 보세요. 아래쪽 `criteria/` · `decisions/` · `design/` · `findings/` 는 그 근거가 된 원본 기록입니다.
+
+## guide — 사용 가이드
+
+| 문서 | 내용 |
+|---|---|
+| [`guide/getting-started.md`](guide/getting-started.md) | 시작하기 : 구글 가입 · 프로젝트 (모드 · 제공자 · 발화 기록) · API 키 |
+| [`guide/connect-agents.md`](guide/connect-agents.md) | 에이전트 연결 : OpenAI SDK · AutoGen · LangChain · curl, 차단 403 처리 |
+| [`guide/api-reference.md`](guide/api-reference.md) | API 레퍼런스 : 게이트웨이 · 서비스 API · 조회 API, 헤더, 관측 본문, 응답 코드 |
+| [`guide/screens.md`](guide/screens.md) | 화면 사용법 : 메뉴 열 개, 실시간 모니터, 세션 재생, 발화 기록 |
+
+## concepts — 개념
+
+| 문서 | 내용 |
+|---|---|
+| [`concepts/judgement.md`](concepts/judgement.md) | 판정 기준 : 진전 · 정체 · 되돌림 · 기준점 · 측정 불가, 3 번 연속, 종료 실패 |
+| [`concepts/deadlock-types.md`](concepts/deadlock-types.md) | 교착 3 유형 (T1 대화 · T2 대화 + 산출물 · T3 산출물) 과 데모 시나리오 |
+| [`concepts/explanations.md`](concepts/explanations.md) | 원인 문장 8 종 (`explain-v1`) 과 실제 문장 |
+| [`concepts/second-stage.md`](concepts/second-stage.md) | 2 차 판정 : 규칙 · 0.9 · 세션당 2 회 · 그림자 모드 |
+
+## operations — 운영
+
+| 문서 | 내용 |
+|---|---|
+| [`operations/architecture.md`](operations/architecture.md) | 구조 : Caddy · 백엔드 · 조회 API · 게이트웨이 · DB, 경로 |
+| [`operations/cicd.md`](operations/cicd.md) | CI/CD 무중단 배포 : 두 칸 · 실패 경로 · OIDC |
+| [`operations/server-operations.md`](operations/server-operations.md) | 서버 운영 : `remote.sh` · 모델 올리기 · 모드 바꾸기 · 되돌리기 |
+| [`operations/security-privacy.md`](operations/security-privacy.md) | 보안 · 개인정보 : 저장하는 것 / 안 하는 것 |
+| [`operations/local-development.md`](operations/local-development.md) | 로컬 개발 · 재현 : 설치 · 오프라인 테스트 · 데모 숫자 다시 만들기 · 로컬 프록시 · 기술 스택 |
+| [`operations/known-issues.md`](operations/known-issues.md) | 알려진 문제 (일부러 고치지 않은 것과 이유) |
+
+## research — 연구
+
+| 문서 | 내용 |
+|---|---|
+| [`research/experiment-design.md`](research/experiment-design.md) | 실험 설계 : 데모 본 실행 (11 시나리오 · 유효 67) 과 대화 업무 수집 (41 세션) |
+| [`research/evaluation.md`](research/evaluation.md) | 평가 결과 : 데모 67 · 재생 106 · 시험셋, 한계 |
+| [`research/model-track.md`](research/model-track.md) | 모델 트랙 : 라벨 κ · 선생 · 증류 · INT8 · 서버 탑재 |
+
+## 원본 기록 폴더
+
 | 폴더 | 무엇인지 |
 |---|---|
 | [`criteria/`](criteria/) | 판정 기준 · 동결 기록. **바꾸지 않는다** (새 기준은 새 버전 파일) |
 | [`decisions/`](decisions/) | 결정 문서 (번호 순). PM 결정(D-·S-·DM-)을 구현에서 어떻게 지켰는지 |
 | [`design/`](design/) | 설계 문서와 그 숫자를 만든 읽기 전용 스크립트 |
 | [`findings/`](findings/) | 실험에서 발견한 것 (초기 A-1 4 차 실행 분석 등) |
-| [`assets/`](assets/) | 로고 |
-| `handoff/` | PM 이 관리하는 인계 문서 (가이드라인·README 초안). `.gitignore` 로 저장소에 넣지 않는다 (S-21) |
+| [`early/`](early/) | 참조가 없던 초기 메모 (C-19-14 에서 옮김) |
+| [`assets/`](assets/) | 로고 · README 화면 캡처 (`screens/`) |
+| `handoff/` | PM 이 관리하는 인계 문서 (가이드라인 · 모델 트랙 데이터). `.gitignore` 로 저장소에 넣지 않는다 (S-21) |
 
 ## criteria — 판정 기준 · 동결 기록
 
@@ -77,25 +119,29 @@
 
 ## 이 폴더 바로 아래의 문서 (2026-09 초기 작업)
 
-인수인계(2026-09-15) 무렵의 단계별 메모입니다. 이번에는 옮기지 않았습니다 : 일부는 다른 파일이 경로로 가리키고 (DM-84 ①), 참조가 0 건인 8 개는 옮기는 명령이 보류됐습니다 (`reports/c19-5/moves.md`). 정리는 발표 뒤 재배치 때 합니다 (DM-84 ⑦).
+인수인계(2026-09-15) 무렵의 단계별 메모입니다. 다른 파일이 경로로 가리키는 9 개는 이 자리에 두고 (DM-84 ①), 참조가 없던 8 개는 [`early/`](early/) 로 옮겼습니다 (C-19-14). 한글 이름 사본 `S3-C-기존로그적용결과.md` 는 영문본과 바이트가 같아 지웠습니다 (DM-86 ②).
 
 | 문서 | 내용 |
 |---|---|
 | [`deadlock_criteria.md`](deadlock_criteria.md) | 교착 판정 기준 사전 고정 v0.1 |
-| [`S1-session-isolation.md`](S1-session-isolation.md) | S1 세션 격리 — 재시작 복원 |
 | [`S2-experiment-recording.md`](S2-experiment-recording.md) | S2 실험 조건 기록과 healthz |
 | [`S3-A-progress.md`](S3-A-progress.md) | S3-A 진전도 관측 — 구현과 사용 계약 |
-| [`S3-B-runner-review.md`](S3-B-runner-review.md) | S3-B A-1 실행기 구현 검토 |
-| [`S3-C-legacy-results.md`](S3-C-legacy-results.md) | S3-C 기존 로그에 v0.1 적용 결과 |
-| `S3-C-기존로그적용결과.md` | 위 `S3-C-legacy-results.md` 와 바이트가 같은 사본 (한글 이름) |
-| [`scenario_schema.md`](scenario_schema.md) | scenario-v1 스키마 첫 검토 |
-| [`A-1-review.md`](A-1-review.md) | A-1 검토용 요약 |
 | [`A1-preflight.md`](A1-preflight.md) | A-1 단계별 실행 점검표 |
-| [`A1-revision2-budget.md`](A1-revision2-budget.md) | 인수인계 점검과 A-1 revision 2 예산 |
 | [`A1-strict-preflight-and-fallback.md`](A1-strict-preflight-and-fallback.md) | strict 검증 준비 |
 | [`A1-strict-implementation.md`](A1-strict-implementation.md) | A-1 strict 최종 보고 적용 |
-| [`A1-tool-failure-recovery.md`](A1-tool-failure-recovery.md) | A-1 step 1 도구 오류 증거와 수정 |
 | [`P0-1-replay-protocol.md`](P0-1-replay-protocol.md) | P0-1 replay 사전 판독 규칙 |
-| [`P0-2-replay-protocol.md`](P0-2-replay-protocol.md) | P0-2 오프라인 적용 범위 |
 | [`management-api.md`](management-api.md) | 관리 API 목록 (S3-A 시점) |
 | [`discrepancies.md`](discrepancies.md) | 문서와 구현의 불일치 기록 |
+
+### early — 참조가 없던 초기 메모
+
+| 문서 | 내용 |
+|---|---|
+| [`early/S1-session-isolation.md`](early/S1-session-isolation.md) | S1 세션 격리 — 재시작 복원 |
+| [`early/S3-B-runner-review.md`](early/S3-B-runner-review.md) | S3-B A-1 실행기 구현 검토 |
+| [`early/S3-C-legacy-results.md`](early/S3-C-legacy-results.md) | S3-C 기존 로그에 v0.1 적용 결과 (본문의 `deadlock_log.json` · `termination_failure.json` 은 지금 `archive/groq-early/`) |
+| [`early/scenario_schema.md`](early/scenario_schema.md) | scenario-v1 스키마 첫 검토 |
+| [`early/A-1-review.md`](early/A-1-review.md) | A-1 검토용 요약 |
+| [`early/A1-revision2-budget.md`](early/A1-revision2-budget.md) | 인수인계 점검과 A-1 revision 2 예산 |
+| [`early/A1-tool-failure-recovery.md`](early/A1-tool-failure-recovery.md) | A-1 step 1 도구 오류 증거와 수정 |
+| [`early/P0-2-replay-protocol.md`](early/P0-2-replay-protocol.md) | P0-2 오프라인 적용 범위 |

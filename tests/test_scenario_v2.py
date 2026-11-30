@@ -1,7 +1,5 @@
 """C-17-3 part 1: scenario-v2, the deliverable schema subset, T1 observation fields. scenario-v1 is unchanged."""
-import copy
 import glob
-import json
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace

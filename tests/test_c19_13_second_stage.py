@@ -1,7 +1,6 @@
 """C-19-13 part 4 (DM-118, DM-125) : the 2nd judgement (service/second_stage.py) and its place in the gateway. Offline :
 a fixed-probability stand-in scorer (no ONNX file), the C-19-9 fake DB (every write passes storage.live's own argument
 checks) and a fake upstream. The real model's path is checked by tools/second_stage_replay.py (106 replay sessions)."""
-import asyncio
 import hashlib
 import json
 import os

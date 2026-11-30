@@ -1,4 +1,3 @@
-import copy
 import json
 from pathlib import Path
 import tempfile
@@ -7,7 +6,7 @@ from unittest.mock import patch
 
 import httpx
 
-from scenario_schema import Scenario, load_scenario
+from scenario_schema import load_scenario
 from experiments.issue_contract import ISSUE_ID_COLLISION, V2, for_scenario
 from experiments.observation_collection import INDEPENDENT
 from experiments.step_execution import final_instruction

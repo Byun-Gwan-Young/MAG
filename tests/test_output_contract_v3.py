@@ -1,5 +1,4 @@
 """C-17-3 part 1: output-contract-v3 (T1 final-report fields). output-contract-v1/v2 stay byte-identical."""
-import copy
 import hashlib
 import json
 from pathlib import Path

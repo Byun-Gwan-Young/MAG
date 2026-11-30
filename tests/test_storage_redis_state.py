@@ -1,7 +1,6 @@
 """Offline Redis-state tests (no server/credentials necessary)."""
 import json
 import unittest
-from unittest.mock import patch
 
 from storage.redis_state import RedisLiveStateStore, WatchError
 

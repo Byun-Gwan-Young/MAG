@@ -8,7 +8,6 @@ from unittest import mock
 
 import httpx
 import deadlock_policy_v03
-import explain_v1
 from criteria_policy import evaluate_criteria
 from explain_v1 import SELECTION_ORDER, TEMPLATES, E6_DIALOGUE, UNMEASURED, explain
 from proxy import create_app
