@@ -502,15 +502,13 @@ test("C-19-8K: key issue shows the raw key once, list, revoke, project mode, gui
     ["/api/projects/5", { mode: "block", csrf_token: user.csrf_token }],
   ]);
   await page.goto("/?preview=1#guide");
-  await expect(
-    page.getByRole("heading", { name: /API 키 발급/ }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: /모델 호출 주소 연결/ }),
-  ).not.toContainText("준비 중");
-  // C-19-9: the guide names this site's gateway address and the key header.
-  await expect(page.getByText(/\/v1 로 바꾸고, 요청마다 X-Guardrail-Key/)).toBeVisible();
-  await expect(page.getByText(/\/sessions\/observations 로 테스트와 구조화 보고/)).toBeVisible();
+  await page.getByRole("button", { name: /2.*프로젝트와 키/ }).click();
+  await expect(page.getByRole("link", { name: "API 키 관리 열기", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: /3.*예제 파일 저장/ }).click();
+  await expect(page.locator('pre[aria-label="Python 예제"]')).toContainText(`${new URL(page.url()).origin}/v1`);
+  await expect(page.locator('pre[aria-label="Python 예제"]')).toContainText("X-Guardrail-Key");
+  await page.getByRole("button", { name: /6.*MAG 기록 찾기/ }).click();
+  await expect(page.getByRole("link", { name: "시스템 구조의 연결 계약" })).toBeVisible();
   await expect(page.getByText("API 키 관리 HTTP API가 없습니다")).toHaveCount(
     0,
   );
@@ -597,9 +595,8 @@ test("C-19-8P: pick the LLM provider on create, see it in the list, change it", 
   const html = await page.content();
   expect(html).not.toContain("https://api.");
   await page.goto("/?preview=1#guide");
-  await expect(
-    page.getByText("MAG 는 그 키를 저장하지 않고 전달만", { exact: false }),
-  ).toBeVisible();
+  await page.getByRole("button", { name: /2.*프로젝트와 키/ }).click();
+  await expect(page.getByText("MAG는 모델 제공자 키를 저장하지 않고 요청할 때 전달합니다.", { exact: false })).toBeVisible();
 });
 
 // C-19-9b: tokens, basis line and the utterance log on the live monitor and the project settings.
