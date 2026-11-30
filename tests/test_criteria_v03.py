@@ -14,6 +14,7 @@ from progress_signal import calculate_progress
 from progress_signal_v3 import calculate_progress as calculate_v3
 from proxy import create_app
 from tools import write_criteria_snapshot as snapshot_tool
+from tools.final_freeze import located  # C-19-15 : old path -> engine/ (path-moves-c19-15.json)
 from pinned_configs import demo_model
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -136,7 +137,7 @@ class PinTests(unittest.TestCase):
         self.assertEqual(sorted(frozen["implementation_sha256"]), sorted(snapshot_tool.V03_IMPLEMENTATION))
         for name, digest in frozen["implementation_sha256"].items():
             with self.subTest(file=name):
-                self.assertEqual(hashlib.sha256((ROOT / name).read_bytes()).hexdigest(), digest)
+                self.assertEqual(hashlib.sha256(located(ROOT, name).read_bytes()).hexdigest(), digest)
         record = json.loads((ROOT / frozen["explanation_record"]).read_text(encoding="utf-8"))
         self.assertEqual(record, snapshot_tool.explanation_record())
         self.assertEqual(record["templates_sha256"], frozen["explanation_templates_sha256"])
@@ -165,7 +166,7 @@ class PinTests(unittest.TestCase):
         expected = json.loads((ROOT / "tests/fixtures/c17-1-protected-files.json").read_text(encoding="utf-8"))
         for path, digest in expected.items():
             with self.subTest(path=path):
-                self.assertEqual(hashlib.sha256((ROOT / path).read_bytes()).hexdigest(), digest)
+                self.assertEqual(hashlib.sha256(located(ROOT, path).read_bytes()).hexdigest(), digest)
 
 
 class T3ArtifactTests(unittest.TestCase):

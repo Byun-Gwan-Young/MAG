@@ -1,0 +1,1 @@
+import os, sys; d = os.path.join(os.getcwd(), 'engine'); os.path.isfile(os.path.join(d, 'criteria_policy.py')) and d not in sys.path and sys.path.append(d)

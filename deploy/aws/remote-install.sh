@@ -4,7 +4,8 @@
 #   sudo bash remote-install.sh BUNDLE.tar.gz DOMAIN [GOOGLE_CLIENT_ID]
 #
 # 1. Unpack into a new release folder /opt/guardrail/releases/<commit>-<time>, update the service venv from the bundle's
-#    service/requirements-server.txt (uv).
+#    service/requirements-server.txt (uv), put engine/ on its module path (engine/mag-engine.pth, C-19-15) and check
+#    from the release folder that the moved modules come from there (a failure stops before any switch).
 # 2. From that release, as user guardrail (peer authentication) : `python -m storage init`, `python -m storage demo-all`,
 #    `python -m service.load_demo check` (the merged loader). The check result stays in /opt/guardrail/checks/. If any
 #    check differs (or a step fails) the script stops HERE : the running API and site keep the previous release.
@@ -50,7 +51,12 @@ printf '릴리스 %s\n' "$release"
 
 step "서비스 가상환경 갱신"
 uv pip install --python "$PY" -q -r "$release/service/requirements-server.txt"
+# C-19-15 (DM-128 ①) : the moved modules (engine/) are found through one .pth line in the venv. Install it, then check
+# from the release folder (what the slot runs from) that every moved module there is imported from its engine/ ; a
+# failure stops here, before the DB steps and before any slot switch.
+"$PY" -B "$release/engine/install_path.py" > /dev/null
 chmod -R a+rX /opt/guardrail/venv
+(cd "$release" && as_guardrail -I engine/install_path.py check) || die "engine/ 모듈 경로 확인 실패 — 칸 전환 전에 멈춘다"
 
 step "DB : storage init → storage demo-all → service.load_demo check (DM-97 ①)"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)

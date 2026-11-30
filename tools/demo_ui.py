@@ -274,7 +274,7 @@ def proxy_facts(root):
     """Names and values the system page shows, read from the proxy code and the demo configuration."""
     root = Path(root)
     proxy = (root / 'proxy.py').read_text(encoding='utf-8')
-    observation = (root / 'observation_api.py').read_text(encoding='utf-8')
+    observation = (root / 'engine' / 'observation_api.py').read_text(encoding='utf-8')  # C-19-15
     config = yaml.safe_load((root / 'guardrail-deadlock-v0.3-kmu.yaml').read_text(encoding='utf-8'))
     block_config = yaml.safe_load((root / 'guardrail-deadlock-v0.3-kmu-block.yaml').read_text(encoding='utf-8'))
     conditions = yaml.safe_load((root / config['run_conditions']).read_text(encoding='utf-8'))

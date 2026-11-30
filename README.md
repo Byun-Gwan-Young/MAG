@@ -92,7 +92,7 @@ client.chat.completions.create(model="gpt-4.1-mini", messages=messages)
 
 ## 저장소 지도
 
-루트의 `.py` · `.yaml` 은 서버 게이트웨이가 그대로 가져다 쓰는 판정 프록시와 동결된 판정 기준이라 자리를 옮기지 않습니다 (동결 해시 · 서버 import 경로).
+판정 · 관측 · 스키마 모듈은 `engine/` 에 있습니다 (C-19-15 에서 바이트 그대로 옮김, 옛 경로 → 새 경로 [`engine/README.md`](engine/README.md)). 루트에 남은 `proxy.py` · `experiment_config.py` 와 설정 yaml 은 자기 위치를 기준으로 다른 파일을 찾거나 동결 파일이 루트 경로로 가리켜서 옮기지 않습니다.
 
 ```text
 AI-agent-guardrail-harness/
@@ -102,33 +102,14 @@ AI-agent-guardrail-harness/
 ├── .github/                               CI (테스트 · 동결 검사 · 프론트) · main 자동 무중단 배포
 ├── requirements.txt                       파이썬 패키지 (Python 3.14)
 ├── proxy.py                               판정 프록시 : 요청 중계 · 세션 기록 · 판정 · 차단 (게이트웨이가 안에서 씀)
-├── session_store.py                       프록시 세션 저장
-├── observation_api.py                     단계 관측 받기 → 판정
-├── health.py                              프록시 /healthz
-├── experiment_config.py                   실행 조건 읽기 (기본 설정 guardrail.yaml)
-├── conversation_extract.py                대화 문장 규칙 추출기
-├── progress_schema.py                     관측 입력 스키마
-├── scenario_schema.py                     시나리오 v1 · v2 스키마
-├── criteria_policy.py                     판정 기준 버전 고르기
-├── criteria_freeze.py                     v0.3 동결 해시 계산
-├── deadlock_policy.py                     판정 v0.1 · v0.2 고르기 (보호 파일)
-├── deadlock_policy_v01.py                 판정 v0.1 (보호 파일)
-├── deadlock_policy_v02.py                 판정 v0.2 (보호 파일)
-├── deadlock_policy_v03.py                 판정 v0.3 (동결)
-├── progress_signal.py                     진전 신호 v1 · v2 고르기 (보호 파일)
-├── progress_signal_v1.py                  진전 신호 v1 (보호 파일)
-├── progress_signal_v3.py                  진전 신호 v3 (동결)
-├── explain_v1.py                          STOP 원인 문장 (동결)
-├── json_subset.py                         산출물 JSON 스키마 부분집합 (동결)
+├── experiment_config.py                   실행 조건 읽기 (기본 설정 guardrail.yaml, run_conditions 기준 폴더)
+├── engine/                                판정 엔진 : 판정 v0.1~v0.3 · 진전 신호 · 원인 문장 · 관측 · 스키마 · 실행기 도우미 (20 모듈, 검색 경로는 mag-engine.pth)
 ├── demo-conditions.yaml                   데모 모델 · 추론 강도 (동결)
 ├── guardrail-deadlock-v0.3-kmu.yaml       관측 판정 설정 (동결, 게이트웨이도 씀)
 ├── guardrail-deadlock-v0.3-kmu-block.yaml 차단 판정 설정 (동결, 게이트웨이도 씀)
 ├── guardrail-deadlock-v0.2-kmu.yaml       v0.2 설정 (보호 파일)
 ├── guardrail-deadlock-v0.2.yaml           v0.2 설정 (초기 Groq)
 ├── guardrail.yaml                         기본 설정 (v0.1)
-├── artifact_hook.py                       실행기 : 산출물 관측 도우미
-├── scenario_checks.py                     실행기 : 인수 판정
-├── suite_identity.py                      실행기 : 테스트 묶음 식별자
 ├── service/                               서버 : 게이트웨이 · 조회 API · 2 차 판정 · 판정 근거 문구
 ├── backend/                               서버 : 구글 로그인 · 계정 · 프로젝트 · API 키 · 실시간 조회
 ├── storage/                               서버 : PostgreSQL 저장 계층

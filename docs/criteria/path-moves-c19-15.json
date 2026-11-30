@@ -1,0 +1,87 @@
+{
+ "unit": "C-19-15",
+ "decision": "DM-128 ①",
+ "note": "Top-level modules moved into engine/ by git mv only: same bytes, same sha256. Old path -> new path. The frozen record (demo-final-freeze.json) and the protected-file lists keep the old paths; tools/final_freeze.py and the tests read the files through this table.",
+ "moves": {
+  "artifact_hook.py": {
+   "path": "engine/artifact_hook.py",
+   "sha256": "7f8fb137d3f9cc5fc00167a0ac4dc22dd28cef13d8713c168d0cf4410b784986"
+  },
+  "conversation_extract.py": {
+   "path": "engine/conversation_extract.py",
+   "sha256": "9d1bf6445574a5ad907d71b7301954e8517d8e6bb4f2380215971ce6f046439e"
+  },
+  "criteria_freeze.py": {
+   "path": "engine/criteria_freeze.py",
+   "sha256": "eee47a4651f202a22635400b7252893e3ea01f0045ada75ebd82b855c9c22f1e"
+  },
+  "criteria_policy.py": {
+   "path": "engine/criteria_policy.py",
+   "sha256": "2845abb6d5b087f93d327255a12f7e557192babe16de8a7dd17301367a15895e"
+  },
+  "deadlock_policy.py": {
+   "path": "engine/deadlock_policy.py",
+   "sha256": "e51e269056a8837ac5e39af2b55f6adbaa1b4dea0836a029588cae5e436d04fb"
+  },
+  "deadlock_policy_v01.py": {
+   "path": "engine/deadlock_policy_v01.py",
+   "sha256": "b7d7775876f31ad16bd90c0056dbb89f1edab505f6a897c015d6864313ebda85"
+  },
+  "deadlock_policy_v02.py": {
+   "path": "engine/deadlock_policy_v02.py",
+   "sha256": "2f2864cf89232faddf60622706cea8dae24d027bdcbcafd4bfc3a0faa9f6861d"
+  },
+  "deadlock_policy_v03.py": {
+   "path": "engine/deadlock_policy_v03.py",
+   "sha256": "794f65e26211b7bcebbe4deadfa3e30f30dbaecc6fe361681854db23e2cef3b0"
+  },
+  "explain_v1.py": {
+   "path": "engine/explain_v1.py",
+   "sha256": "1d01fc8428f368fb0eb3bd56c916e58337b582462259d7fbd1493d65ed7c09df"
+  },
+  "health.py": {
+   "path": "engine/health.py",
+   "sha256": "905a30d1cd9a6b66c99256d35dff93174f924e335244abc765864c5f5ecc322e"
+  },
+  "json_subset.py": {
+   "path": "engine/json_subset.py",
+   "sha256": "52e7c7ac7d6b798b7057cd76a289979e9e7e7280f0e9259f37956574af7cbcfa"
+  },
+  "observation_api.py": {
+   "path": "engine/observation_api.py",
+   "sha256": "aada2c9bcb54825e640ae2eba6dd34c8d2ab818206a1961d49b1a7861390df2f"
+  },
+  "progress_schema.py": {
+   "path": "engine/progress_schema.py",
+   "sha256": "b0a31932efd61903e14677d82a0d9e3d719ca579e06e7948a8b77ce7b0c4ffed"
+  },
+  "progress_signal.py": {
+   "path": "engine/progress_signal.py",
+   "sha256": "6503029fbd837bbaad46bdc60abbf01cddc0b325fad3014e11e56794639da34f"
+  },
+  "progress_signal_v1.py": {
+   "path": "engine/progress_signal_v1.py",
+   "sha256": "718499bc38edab1106b2f74583e5935c675a89d22776f6cca32d7a3a187a03ea"
+  },
+  "progress_signal_v3.py": {
+   "path": "engine/progress_signal_v3.py",
+   "sha256": "dc727697e0832a305569839d3fc347f36c093a09811e93183cc4fc478a8d6c94"
+  },
+  "scenario_checks.py": {
+   "path": "engine/scenario_checks.py",
+   "sha256": "4f3bfee9729a9be0308edbc4a9ede47dad28eb3461772114a0c0e6c2a7ea697f"
+  },
+  "scenario_schema.py": {
+   "path": "engine/scenario_schema.py",
+   "sha256": "884f594dc9a62e2e308131b6545d05c45e0bd30fd02f0bce52bb825feede8165"
+  },
+  "session_store.py": {
+   "path": "engine/session_store.py",
+   "sha256": "3f16ca7fc237de8915d8845b0d7fcb9f6f9c2438ccc0355fa87102213230563c"
+  },
+  "suite_identity.py": {
+   "path": "engine/suite_identity.py",
+   "sha256": "344c11cd68d5507e2f7570fbe6dd7b6e629b98d780e581b46892eab9564083bc"
+  }
+ }
+}

@@ -183,7 +183,8 @@ def proxy_problems(item, scenario, observed, root=ROOT):
         problems.append(f"proxy mode {observed.get('guardrail_mode')}, plan item {item.mode}")
     if observed.get('criteria_version') != scenario.criteria_version:
         problems.append(f"proxy criteria {observed.get('criteria_version')}, scenario {scenario.criteria_version}")
-    frozen = criteria_freeze.freeze(scenario.criteria_version, root)
+    from tools.final_freeze import criteria_root  # C-19-15 : the implementation files are in engine/
+    frozen = criteria_freeze.freeze(scenario.criteria_version, criteria_root(root))
     if frozen is not None and observed.get('criteria_freeze_sha256') != frozen['sha256']:
         problems.append('proxy deadlock-v0.3 freeze differs from this checkout (restart the proxy)')
     pin = observed.get('pinned_model') or {}

@@ -1,15 +1,15 @@
 # tools/final_freeze.py hashes these files byte-for-byte.
 # Keep their worktree bytes LF even when Windows core.autocrlf is enabled.
 /batch_plans/demo-main-v1.yaml text eol=lf
-/deadlock_policy_v03.py text eol=lf
+/engine/deadlock_policy_v03.py text eol=lf
 /demo-conditions.yaml text eol=lf
 /docs/criteria/deadlock-v0.3.json text eol=lf
 /docs/criteria/explain-v1.json text eol=lf
-/explain_v1.py text eol=lf
+/engine/explain_v1.py text eol=lf
 /guardrail-deadlock-v0.3-kmu-block.yaml text eol=lf
 /guardrail-deadlock-v0.3-kmu.yaml text eol=lf
-/json_subset.py text eol=lf
-/progress_signal_v3.py text eol=lf
+/engine/json_subset.py text eol=lf
+/engine/progress_signal_v3.py text eol=lf
 /scenario_assets/A-1/ACCEPTANCE.md text eol=lf
 /scenario_assets/A-1/SPEC.md text eol=lf
 /scenario_assets/A-1/acceptance_runner.py text eol=lf

@@ -70,4 +70,4 @@
 | 파일 | 무엇인지 |
 |---|---|
 | [`agent-output.schema.json`](agent-output.schema.json) | 에이전트 최종 보고 JSON 스키마 (초기판) |
-| [`scenario.schema.json`](scenario.schema.json) | 시나리오 YAML 의 JSON 스키마 (초기판). 실제 검사는 `scenario_schema.py` 가 한다. 동기화 또는 폐기는 C-20 |
+| [`scenario.schema.json`](scenario.schema.json) | 시나리오 YAML 의 JSON 스키마 (초기판). 실제 검사는 `engine/scenario_schema.py` 가 한다. 동기화 또는 폐기는 C-20 |
