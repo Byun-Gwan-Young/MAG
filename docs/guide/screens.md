@@ -19,6 +19,13 @@
 | API 키 관리 | 프로젝트별 발급 · 목록 · 폐기 | DB |
 | 내 계정 | 구글 계정 · 서비스 계정 상태, 탈퇴 · 복구 | DB |
 
+<table>
+<tr>
+<td width="62%"><img src="../assets/screens/react-dashboard.webp" alt="대시보드"></td>
+<td width="38%"><img src="../assets/screens/react-replay.webp" alt="세션 재생"></td>
+</tr>
+</table>
+
 대시보드 · 세션 재생 · 비교 · 통계는 **유도한 교착을 담은 데모 실험 기록**입니다. 그 숫자를 일반적인 에이전트 탐지 성능으로 넓혀 읽지 마세요 ([평가 결과](../research/evaluation.md)).
 
 ## 실시간 모니터

@@ -49,3 +49,11 @@ MAG 의 숫자는 두 묶음의 실험에서 나옵니다 : 교착을 일부러 
 절감률이 높아도 보존이 목표 아래면 실패로 봅니다 — "무조건 빨리 끊기" 로 점수를 올리지 못하게 하기 위해서입니다. 목표 : 보존 ≥ 90 %, 탐지 ≥ 70 %, 절감 ≥ 20 %, 판정 p99 규칙 ≤ 10 ms · 모델 포함 ≤ 50 ms (S-32).
 
 결과 : [평가 결과](evaluation.md).
+
+## 4. 관련 연구
+
+- Cemri et al., *Why Do Multi-Agent LLM Systems Fail?* (MAST), NeurIPS 2025 — 14 개 실패 유형 분류
+- AgentTether — Check–Decide–Inject 파이프라인, 도구 호출 반복 기반 루프 탐지
+- SentinelAgent — 그래프 기반 멀티에이전트 이상 탐지와 선택적 개입
+
+기존 관측 도구 (LangSmith · LangFuse) 는 기록을 보여 주지만 개입하지 않고, 프레임워크의 턴 제한은 횟수만 셉니다. MAG 는 **실행 경로 위에서 매 차례 판정하는 것** 을 다룹니다.

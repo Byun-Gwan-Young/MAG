@@ -28,6 +28,7 @@
 | [`operations/cicd.md`](operations/cicd.md) | CI/CD 무중단 배포 : 두 칸 · 실패 경로 · OIDC |
 | [`operations/server-operations.md`](operations/server-operations.md) | 서버 운영 : `remote.sh` · 모델 올리기 · 모드 바꾸기 · 되돌리기 |
 | [`operations/security-privacy.md`](operations/security-privacy.md) | 보안 · 개인정보 : 저장하는 것 / 안 하는 것 |
+| [`operations/local-development.md`](operations/local-development.md) | 로컬 개발 · 재현 : 설치 · 오프라인 테스트 · 데모 숫자 다시 만들기 · 로컬 프록시 · 기술 스택 |
 | [`operations/known-issues.md`](operations/known-issues.md) | 알려진 문제 (일부러 고치지 않은 것과 이유) |
 
 ## research — 연구
