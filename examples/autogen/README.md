@@ -81,7 +81,7 @@ MAG 세션 : autogen-1a2b3c4d5e6f
 
 관측 프로젝트에서는 `[MAG] STOP …` 줄만 나오고 대화는 끝까지 간다 (요청을 막지 않음). 사이트의 **세션** 화면에서 같은 세션 이름을 찾으면 차례별 판정과 원인 문장이 보인다.
 
-AutoGen 은 403 을 받으면 팀을 멈추고 오류를 `RuntimeError` 로 감싸 올린다. 이때 AutoGen 이 자체 오류 기록을 먼저 출력할 수 있다. 예제는 그 오류에서 MAG 의 STOP 본문을 찾아 원인 문장을 출력하고 끝낸다 (`guardrail_stop`). MAG 의 STOP 이 아닌 오류는 그대로 올린다.
+AutoGen 은 403 을 받으면 팀을 멈추고 오류를 `RuntimeError` 로 감싸 올린다. 예제는 그 오류에서 MAG 의 STOP 본문을 찾아 원인 문장을 출력하고 끝낸다 (`guardrail_stop`). MAG 의 STOP 이 아닌 오류는 그대로 올린다. AutoGen 은 이때 자체 오류 기록 (Traceback · `Unhandled message`) 도 남기는데, `team.py` 는 AutoGen 로거 (`autogen_core` · `autogen_agentchat`) 수준을 CRITICAL 로 올려 이를 화면에 내지 않는다. 같은 뜻을 `[MAG]` 줄이 출력한다.
 
 ## 설정 메모
 

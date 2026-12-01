@@ -111,7 +111,7 @@ MAG 세션 : autogen-xxxxxxxxxxxx
 [MAG] 원인 : 최근 3 step 동안 seller·buyer 모두 채택 항목·새 쟁점이 없습니다.
 ```
 
-- `[MAG]` 줄 앞에 AutoGen 의 오류 기록이 나온다 (0.7.5 시험에서 확인). `Error processing publish message for buyer_…` 와 `openai.PermissionDeniedError: Error code: 403 - {… 'guardrail_stop' …}` 가 담긴 Traceback, 그리고 `ValueError: Unhandled message in agent container …` 이다. AutoGen 이 403 을 받고 팀을 멈추며 남기는 것이므로 그대로 둔다. 키는 들어 있지 않다.
+- AutoGen 의 오류 기록 (Traceback · `Unhandled message`) 은 나오지 않는다. `team.py` 가 AutoGen 로거 수준을 올려 두었다 (0.7.5 · 0.5.7 오프라인 시험에서 확인). `[MAG]` 줄과 `[MAG] 경고` 줄은 그대로 나온다. 그래도 Traceback 이 보이면 MAG 의 STOP 이 아닌 다른 오류이므로 촬영을 멈추고 알린다.
 - 사이트 세션 화면에서 `MAG 세션 :` 의 이름을 찾는다. step 5 의 STOP 과 같은 원인 문장, 그리고 차단된 6 번째 요청 (403) 을 보인다.
 
 ## 촬영 2 (선택) : 정상 대화는 끊지 않는다

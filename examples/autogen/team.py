@@ -10,6 +10,7 @@
 LLM_MODEL (기본 glm-5.3-flash), MAG=off 이면 MAG 를 거치지 않는 원래 코드 (LLM_BASE_URL 필요).
 """
 import asyncio
+import logging
 import os
 import sys
 import uuid
@@ -21,6 +22,11 @@ from autogen_ext.models.openai import OpenAIChatCompletionClient
 
 from mag_observe import SIGNAL_RULE, MagObserver, guardrail_stop
 from negotiation import ROLES, TASK
+
+# AutoGen 은 403 으로 팀이 멈출 때 자체 오류 기록 (Traceback) 을 남긴다. 그 뜻은 아래 run() 이 [MAG] 줄로 출력하므로
+# AutoGen 로거만 조용히 한다. MAG 의 STOP 이 아닌 오류는 run() 이 그대로 올린다.
+for name in ("autogen_core", "autogen_agentchat"):
+    logging.getLogger(name).setLevel(logging.CRITICAL)
 
 MAG = os.environ.get("MAG", "on") != "off"
 MAG_URL = os.environ.get("MAG_URL", "https://mag.ai.kr")

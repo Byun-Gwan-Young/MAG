@@ -227,10 +227,17 @@ class AutoGenTeamThroughBlockProxy(unittest.IsolatedAsyncioTestCase):
         client = team.make_client("autogen-test", http_client=httpx2.AsyncClient(transport=AsyncBridge2(proxy)))
         observer = mag_observe.MagObserver("autogen-test", http=httpx.Client(transport=SyncBridge(proxy)),
                                            out=out.append)
+        stderr = io.StringIO()
         try:
-            stop = await team.run(team.make_team(client, "stall"), observer, negotiation.TASK, out=out.append)
+            with contextlib.redirect_stderr(stderr):
+                stop = await team.run(team.make_team(client, "stall"), observer, negotiation.TASK, out=out.append)
         finally:
             await client.close()
+        # AutoGen's own error record of the 403 (Traceback, Unhandled message) is not on the screen ; [MAG] lines are.
+        for text in (stderr.getvalue(), "\n".join(out)):
+            self.assertNotIn("Traceback", text)
+            self.assertNotIn("Unhandled message", text)
+            self.assertNotIn("Error processing publish message", text)
         self.assertEqual((stop["stop_step"], stop["decision"]), (5, "deadlock"))
         self.assertEqual(len(proxy.upstream), 5)
         self.assertEqual([o for o in out if o.startswith("[seller]") or o.startswith("[buyer]")],
