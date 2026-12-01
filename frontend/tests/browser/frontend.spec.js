@@ -666,8 +666,10 @@ test("C-19-9b: step tokens, cumulative bar with STOP, basis lines, utterance exc
   await expect(table.getByRole("columnheader", { name: "판정 근거" })).toBeVisible();
   await expect(table.locator("tbody tr").nth(1)).toContainText("220");
   await expect(table).toContainText("진전 없는 차례 2/3");
-  await expect(page.locator(".chart-bars .stop-bar .stop-mark")).toHaveText("STOP");
-  await expect(page.locator(".chart-bars .after-bar")).toHaveCount(1);
+  // C-19-16c : the cumulative token line (it replaced the bars) — STOP at 3, 403 at 4, grey after the STOP.
+  await expect(page.locator(".token-line .stop-line text")).toHaveText("STOP");
+  await expect(page.locator(".token-line .blocked-mark text")).toHaveText("403");
+  await expect(page.locator(".token-line .after-line")).toHaveCount(1);
   await table.getByRole("button", { name: "1단계 펼치기" }).click();
   await expect(table.locator(".said")).toHaveText("테스트 7개가 통과했습니다. 필터 함수를 고치겠습니다.");
   await table.getByRole("button", { name: "2단계 펼치기" }).click();

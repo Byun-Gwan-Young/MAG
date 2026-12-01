@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import GuideQuickstart from "./GuideQuickstart.jsx";
 import {
   ArrowRight,
@@ -42,6 +42,7 @@ import {
   number,
   percent,
   stepFromApi,
+  tokenSeries,
 } from "./model.js";
 
 export function SessionViewer({ session, api = false, issueDefs }) {
@@ -299,38 +300,252 @@ export function SessionViewer({ session, api = false, issueDefs }) {
     </>
   );
 }
-// C-19-9b: the cumulative token bar. The first STOP step is marked and the steps after it are a different colour
-// (the tokens a STOP would have saved). A step without a measured value has no bar height and says so.
+// C-19-16c (DM-139 ②) : the cumulative token line (it replaces C-19-9b's bars). Step across, cumulative tokens
+// (input + output, the API's value) up ; 진전 없음 runs shaded as on the overview's progress chart, a dashed line
+// and "STOP" at a STOP step, "403" at a blocked step, the line grey after the first STOP (the tokens a STOP in
+// block mode would have saved). Plain SVG : no chart library, nothing from a CDN.
+const H = 200;
+const PAD = { left: 56, right: 16, top: 26, bottom: 30 };
+const compact = (v) =>
+  v >= 1e6
+    ? `${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M`
+    : v >= 1e5
+      ? `${Math.round(v / 1e3)}k`
+      : v >= 1e4
+        ? `${(v / 1e3).toFixed(1)}k`
+        : number(v);
+
+// The drawing is as wide as its box (1 unit = 1 px), so the labels keep their size on a phone.
+function useBoxWidth(initial = 600) {
+  const ref = useRef(null);
+  const [width, setWidth] = useState(initial);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const update = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setWidth(Math.max(280, w));
+    };
+    update();
+    const watch = new ResizeObserver(update);
+    watch.observe(el);
+    return () => watch.disconnect();
+  }, []);
+  return [ref, width];
+}
+
 export function TokenChart({ steps }) {
-  const max = Math.max(1, ...steps.map((s) => s.cum || 0));
-  const stop = steps.find((s) => s.stop)?.n;
-  return (
-    <div className="token-chart">
-      <span className="muted small">
-        단계별 누적 토큰
-        {stop != null && ` · ${stop}단계 STOP 이후 구간은 회색`}
-      </span>
-      <div className="chart-bars" role="img" aria-label="단계별 누적 토큰 막대">
-        {steps.map((s) => (
-          <div
-            key={s.n}
-            style={{ height: `${Math.max(3, ((s.cum || 0) / max) * 100)}%` }}
-            className={
-              s.n === stop
-                ? "stop-bar"
-                : stop != null && s.n > stop
-                  ? "after-bar"
-                  : s.cum == null
-                    ? "unmeasured-bar"
-                    : ""
-            }
-            title={`${s.n}단계 · ${s.cum == null ? "측정 안 됨" : `${number(s.cum)} 토큰`}`}
-          >
-            {s.n === stop && <b className="stop-mark">STOP</b>}
-            <span>{s.n}</span>
-          </div>
-        ))}
+  const t = tokenSeries(steps);
+  const [box, W] = useBoxWidth();
+  if (t.points.length < 2)
+    return (
+      <div className="token-chart" ref={box}>
+        <span className="muted small">차례별 누적 토큰</span>
+        <p className="muted token-chart-empty">
+          차례가 2 개 이상이면 그래프가 나옵니다.
+        </p>
       </div>
+    );
+  const lo = t.first;
+  const hi = Math.max(t.last, lo + 1);
+  const max = Math.max(1, t.max);
+  const step = (W - PAD.left - PAD.right) / (hi - lo);
+  const x = (n) => PAD.left + (n - lo) * step;
+  const y = (v) => H - PAD.bottom - (v / max) * (H - PAD.top - PAD.bottom);
+  const ticks = [
+    ...new Set([
+      lo,
+      Math.round(lo + (hi - lo) / 3),
+      Math.round(lo + (2 * (hi - lo)) / 3),
+      hi,
+    ]),
+  ];
+  const at = new Map(t.points.map((p) => [p.n, p.cum]));
+  // The level a step without its own value sits at (a 403 step keeps the total it had).
+  const level = (n) =>
+    at.get(n) ?? [...t.points].reverse().find((p) => p.n < n)?.cum ?? 0;
+  const line = (pts) => pts.map((p) => `${x(p.n)},${y(p.cum)}`).join(" ");
+  const half = Math.min(step / 2, 12);
+  const left = PAD.left;
+  const right = W - PAD.right;
+  let lastLabel = -Infinity;
+  const stopLabels = t.stops.map((n) => {
+    const show = x(n) - lastLabel > 36;
+    if (show) lastLabel = x(n);
+    return { n, show };
+  });
+  const describe = [
+    `차례 ${lo}부터 ${t.last}까지 누적 토큰 ${number(t.points[0].cum)}에서 ${number(t.points.at(-1).cum)}`,
+    t.stalls.length &&
+      `진전 없는 구간 ${t.stalls.map((r) => (r.start === r.end ? `${r.start}` : `${r.start}~${r.end}`)).join(", ")}`,
+    t.stops.length && `STOP 차례 ${t.stops.join(", ")}`,
+    t.blocked.length && `403 차단 차례 ${t.blocked.join(", ")}`,
+    t.unmeasured && `측정 안 된 차례 ${t.unmeasured}개`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <div className="token-chart" ref={box}>
+      <div className="token-chart-head">
+        <span className="muted small">
+          차례별 누적 토큰 (입력 + 출력)
+          {t.firstStop != null && ` · STOP 뒤는 회색`}
+          {t.unmeasured > 0 && ` · 측정 안 된 차례에서 선이 끊깁니다`}
+        </span>
+        {t.stalls.length > 0 && (
+          <span className="chart-legend">
+            <span>
+              <i className="stall-swatch" /> 진전 없음
+            </span>
+          </span>
+        )}
+      </div>
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="chart token-line"
+        role="img"
+        aria-label={describe}
+      >
+        {t.stalls.map((r) => (
+          <rect
+            key={r.start}
+            className="stall-band"
+            x={Math.max(left, x(r.start) - half)}
+            y={PAD.top - 6}
+            width={
+              Math.min(right, x(r.end) + half) - Math.max(left, x(r.start) - half)
+            }
+            height={H - PAD.top - PAD.bottom + 6}
+            fill="#FFF7ED"
+          />
+        ))}
+        <g stroke="#F4F4F5" strokeWidth="1">
+          {[0, 0.5, 1].map((f) => (
+            <line
+              key={f}
+              x1={left}
+              x2={right}
+              y1={y(max * f)}
+              y2={y(max * f)}
+            />
+          ))}
+        </g>
+        <g fill="#71717A" fontSize="10" className="tabular">
+          {ticks.map((n) => (
+            <text key={n} x={x(n)} y={H - 12} textAnchor="middle">
+              {n}
+            </text>
+          ))}
+          <text x={left - 8} y={y(0) + 4} textAnchor="end">
+            0
+          </text>
+          <text x={left - 8} y={y(max) + 4} textAnchor="end">
+            {compact(max)}
+          </text>
+          <text x={left - 8} y={H - 12} textAnchor="end">
+            차례
+          </text>
+        </g>
+        {stopLabels.map(({ n, show }) => (
+          <g key={n} className="stop-line">
+            <line
+              x1={x(n)}
+              x2={x(n)}
+              y1={PAD.top - 6}
+              y2={H - PAD.bottom}
+              stroke="#C2410C"
+              strokeWidth="1.5"
+              strokeDasharray="4 3"
+            />
+            {show && (
+              <text
+                x={x(n) > right - 30 ? x(n) - 4 : x(n) + 4}
+                y={PAD.top - 10}
+                textAnchor={x(n) > right - 30 ? "end" : "start"}
+                fill="#C2410C"
+                fontSize="11"
+                fontWeight="600"
+              >
+                STOP
+              </text>
+            )}
+          </g>
+        ))}
+        {t.segments.map((seg) => {
+          const before = seg.filter((p) => !p.after);
+          const after = seg.filter((p) => p.after);
+          // The grey part starts at the last point before the STOP, so the line has no gap.
+          const joined = before.length ? [before.at(-1), ...after] : after;
+          return (
+            <g key={seg[0].n}>
+              {before.length > 1 && (
+                <polyline
+                  fill="none"
+                  stroke="#18181B"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  points={line(before)}
+                />
+              )}
+              {after.length > 0 && joined.length > 1 && (
+                <polyline
+                  className="after-line"
+                  fill="none"
+                  stroke="#A1A1AA"
+                  strokeWidth="2"
+                  strokeLinejoin="round"
+                  points={line(joined)}
+                />
+              )}
+            </g>
+          );
+        })}
+        {t.points.map((p) => (
+          <circle
+            key={p.n}
+            cx={x(p.n)}
+            cy={y(p.cum)}
+            r={t.stops.includes(p.n) ? 4 : 2.5}
+            fill={
+              t.stops.includes(p.n)
+                ? "#C2410C"
+                : p.after
+                  ? "#A1A1AA"
+                  : "#18181B"
+            }
+          >
+            <title>{`${p.n}차례 · 누적 ${number(p.cum)} 토큰`}</title>
+          </circle>
+        ))}
+        {t.blocked.map((n) => (
+          <g key={n} className="blocked-mark">
+            <rect
+              x={x(n) - 4}
+              y={y(level(n)) - 4}
+              width="8"
+              height="8"
+              rx="1.5"
+              fill="#FFFFFF"
+              stroke="#18181B"
+              strokeWidth="1.5"
+            >
+              <title>{`${n}차례 · 403 차단 (업스트림으로 보내지 않음)`}</title>
+            </rect>
+            {t.blockedLabels.includes(n) && (
+              <text
+                x={x(n) > right - 30 ? x(n) - 8 : x(n)}
+                y={y(level(n)) + 18}
+                textAnchor={x(n) > right - 30 ? "end" : "middle"}
+                fill="#18181B"
+                fontSize="10"
+                fontWeight="600"
+              >
+                403
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
     </div>
   );
 }

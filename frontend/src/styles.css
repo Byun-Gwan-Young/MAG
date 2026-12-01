@@ -1397,54 +1397,38 @@ tbody tr.selected td {
   overflow-wrap: anywhere;
 }
 
-/* token bars (C-19-9b, live and trace) */
+/* cumulative token line (C-19-16c, live and trace ; replaces C-19-9b's bars) */
 .token-chart {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
   padding-top: 8px;
+  min-width: 0;
 }
-.chart-bars {
+.token-chart-head {
   display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  height: 120px;
-  padding-top: 18px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
 }
-.chart-bars > div {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 4px;
-  background: var(--go);
-  border-radius: 2px 2px 0 0;
+.token-chart .chart {
+  margin-top: 0;
+  display: block;
 }
-.chart-bars .stop-bar {
-  background: var(--stop);
+.token-chart .tabular {
+  font-variant-numeric: tabular-nums;
 }
-.chart-bars .after-bar {
-  background: var(--line-strong);
-}
-.chart-bars .unmeasured-bar {
-  background: var(--bg);
-  outline: 1px solid var(--line-strong);
+.chart-legend .stall-swatch {
+  width: 12px;
+  height: 10px;
+  background: var(--stop-soft);
+  outline: 1px solid var(--stop-line);
   outline-offset: -1px;
+  border-radius: 2px;
 }
-.chart-bars span {
-  position: absolute;
-  bottom: -18px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 10px;
-  color: var(--muted);
-}
-.chart-bars .stop-mark {
-  position: absolute;
-  top: -16px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 10px;
-  color: var(--stop);
+.token-chart-empty {
+  margin: 0;
+  padding: 16px 0;
 }
 .token-chart + * {
   margin-top: 18px;
