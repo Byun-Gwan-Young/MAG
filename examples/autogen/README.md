@@ -93,6 +93,7 @@ AutoGen 은 403 을 받으면 팀을 멈추고 오류를 `RuntimeError` 로 감�
 ## 설정 메모
 
 - `max_retries=0` : openai 클라이언트는 연결 오류 · 5xx 에서 요청을 다시 보낸다. MAG 는 다시 보낸 요청도 새 차례로 센다. 그러면 관측의 `llm_turns` (= 발화 순번) 가 어긋나 관측이 409 로 거절된다.
+- AutoGen 이벤트는 관측하지 않는다 : 모델이 `reasoning_content` 를 돌려주면 (학교 게이트웨이의 glm 모델) AutoGen 은 발화 (`TextMessage`) 앞에 `ThoughtEvent` 를 하나 더 내보낸다. 이것까지 세면 모델 요청 한 번에 관측이 둘이 되어 step 2 부터 409 로 거절된다. `mag_observe` 는 이름이 `Event` 로 끝나는 메시지를 건너뛴다.
 - `model_info` : OpenAI 모델이 아니면 AutoGen 이 모델 정보를 모르므로 직접 적는다.
 - 세션 등록 (`POST /sessions`) 은 하지 않는다. 그래서 원인 문장에는 역할 이름이 그대로 (`seller·buyer`) 나온다.
 

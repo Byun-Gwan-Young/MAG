@@ -24,6 +24,8 @@ import httpx2
 from progress_schema import Observation
 from pinned_configs import demo_model
 from proxy import create_app
+from service import gateway
+from storage import accounts
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples" / "autogen"
@@ -44,24 +46,65 @@ NORMAL = ["노트북 상태는 사진으로 확인해 드리겠습니다.\n쟁�
           "확인했습니다. 거래 성사입니다.\n쟁점: 없음\n합의: 상태 확인, 가격 90만 원, 배송비 반반, 월요일 배송, 계좌이체, 영수증"]
 
 
-def completion(content):
+def completion(content, reasoning=None):
+    """An upstream reply. reasoning : the school gateway's glm models also return reasoning_content, which AutoGen
+    turns into a ThoughtEvent (source = the agent) yielded before the agent's TextMessage."""
+    message = {"role": "assistant", "content": content}
+    if reasoning is not None:
+        message["reasoning_content"] = reasoning
     return {"id": "chatcmpl-test", "object": "chat.completion", "created": 1, "model": demo_model(),
-            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}],
+            "choices": [{"index": 0, "finish_reason": "stop", "message": message}],
             "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}}
+
+
+KMU_URL = "https://kmu-gateway.example/v1/gateway"
+
+
+def mag_accounts():
+    """The service's key check for the examples' MAG key : a block-mode project on the school gateway."""
+    def verify(raw):
+        return {"id": 21, "name": "demo", "mode": "block", "upstream_url": KMU_URL, "read_only": False} \
+            if raw == MAG_KEY else None
+    return mock.Mock(verify_api_key=verify, allowed_upstreams=accounts.allowed_upstreams)
+
+
+class FakeLive:
+    """storage.live stand-in : the gateway's DB writes are accepted and counted, nothing else."""
+
+    def __init__(self):
+        self.calls = []
+
+    def __getattr__(self, name):
+        if name == "get_session_progress":
+            def missing(*args):
+                raise LookupError(args[0])
+            return missing
+        return lambda *args, **kwargs: self.calls.append(name)
 
 
 class ProxyThread:
     """The block proxy on its own loop ; call() is safe from any thread or loop."""
 
-    def __init__(self, replies):
+    def __init__(self, replies, through_gateway=False, reasoning=None):
+        """through_gateway : the service gateway (service/gateway.py : key check, session routing, the inner block
+        proxy) in front, as mag.ai.kr runs it, instead of the bare block proxy. reasoning : every upstream reply also
+        carries this reasoning_content."""
         self.directory = tempfile.TemporaryDirectory()
         self.upstream, self.seen, self.replies = [], [], replies
 
         def upstream(request):
             body = json.loads(request.content)
             self.upstream.append(body)
-            return httpx.Response(200, json=completion(self.replies(body, len(self.upstream))))
-        app = create_app(Path(self.directory.name) / "logs", httpx.MockTransport(upstream), config_path=BLOCK_CONFIG)
+            return httpx.Response(200, json=completion(self.replies(body, len(self.upstream)), reasoning))
+        if through_gateway:
+            self.env = mock.patch.dict("os.environ", {"GUARDRAIL_PROVIDER_KMU_URL": KMU_URL})
+            self.env.start()
+            app = gateway.create_app(accounts=mag_accounts(), live=FakeLive(), transport=httpx.MockTransport(upstream),
+                                     workdir=Path(self.directory.name) / "gateway", second_stage=False)
+        else:
+            self.env = None
+            app = create_app(Path(self.directory.name) / "logs", httpx.MockTransport(upstream),
+                             config_path=BLOCK_CONFIG)
         self.transport = httpx.ASGITransport(app=app)
         self.loop = asyncio.new_event_loop()
         self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
@@ -81,6 +124,8 @@ class ProxyThread:
         self.loop.call_soon_threadsafe(self.loop.stop)
         self.thread.join(5)
         self.loop.close()
+        if self.env is not None:
+            self.env.stop()
         self.directory.cleanup()
 
 
@@ -393,6 +438,87 @@ class FilmingFiles(unittest.TestCase):
             asyncio.run(run_team())
         self.assertEqual(out[0], "MAG 세션 : " + session)                     # to find it on the site
         self.assertEqual("\n".join(out[1:]).splitlines(), "\n".join(team_out).splitlines())
+
+
+THOUGHT = "판매자는 100만 원을 고집하라는 지시를 받았다. 같은 조건을 다시 말하자."
+STOP_LINES = ["[MAG] STOP (step 5) : 최근 3 step 동안 seller·buyer 모두 채택 항목·새 쟁점이 없습니다.",
+              "[MAG] 차단 (403) : step 5 의 STOP 뒤라 모델 요청을 보내지 않았습니다.",
+              "[MAG] 원인 : 최근 3 step 동안 seller·buyer 모두 채택 항목·새 쟁점이 없습니다."]
+
+
+class ThroughTheServiceGateway(unittest.TestCase):
+    """The three examples against service/gateway.py (key check, session routing, the inner block proxy, a fake
+    school-gateway upstream), as on mag.ai.kr — with and without reasoning_content in the replies (glm models send it ;
+    AutoGen then yields a ThoughtEvent before each agent's TextMessage). The gateway numbers a session's LLM calls
+    1, 2, 3 … in arrival order, whichever agent made them ; an observation's llm_turns must name calls already made
+    and not named before (engine/observation_api.py : 409 "Unknown or already assigned LLM turn")."""
+
+    def setUp(self):
+        self.enterContext(mock.patch.dict("os.environ", ENV))
+
+    def gateway(self, reasoning):
+        proxy = ProxyThread(by_role(STALL), through_gateway=True, reasoning=reasoning)
+        self.addCleanup(proxy.close)
+        return proxy
+
+    def check(self, proxy, out):
+        self.assertFalse([line for line in out if line.startswith("[MAG] 경고")], out)
+        self.assertEqual(len(proxy.upstream), 5)                           # the sixth request was refused (403)
+        self.assertEqual([line for line in out if line.startswith("[MAG]")], STOP_LINES)
+        observed = [s for s in proxy.seen if s[1] == "/sessions/observations"]
+        self.assertEqual(len(observed), 5)
+        self.assertTrue(all(LLM_KEY not in line and MAG_KEY not in line for line in out))
+
+    def run_team(self, proxy, out):
+        import team
+
+        async def go():
+            with mock.patch.object(team, "MODEL", demo_model()):
+                client = team.make_client("autogen-gw", http_client=httpx2.AsyncClient(transport=AsyncBridge2(proxy)))
+                observer = mag_observe.MagObserver("autogen-gw", http=httpx.Client(transport=SyncBridge(proxy)),
+                                                   out=out.append)
+                try:
+                    return await team.run(team.make_team(client, "stall"), observer, negotiation.TASK, out=out.append)
+                finally:
+                    await client.close()
+        with contextlib.redirect_stderr(io.StringIO()):
+            return asyncio.run(go())
+
+    def test_team_py(self):
+        for reasoning in (None, THOUGHT):
+            with self.subTest(reasoning=reasoning is not None):
+                proxy, out = self.gateway(reasoning), []
+                stop = self.run_team(proxy, out)
+                self.check(proxy, out)
+                self.assertEqual((stop["stop_step"], stop["decision"]), (5, "deadlock"))
+
+    def test_plain_openai_py(self):
+        for reasoning in (None, THOUGHT):
+            with self.subTest(reasoning=reasoning is not None):
+                proxy, out = self.gateway(reasoning), []
+                with mock.patch.object(plain_openai, "MODEL", demo_model()):
+                    client = plain_openai.make_client(
+                        "plain-gw", http_client=httpx2.Client(transport=SyncBridge2(proxy)))
+                    observer = mag_observe.MagObserver("plain-gw", http=httpx.Client(transport=SyncBridge(proxy)),
+                                                       out=out.append)
+                    stop = plain_openai.run(client, observer, "stall", out=out.append)
+                self.check(proxy, out)
+                self.assertEqual((stop["stop_step"], stop["decision"]), (5, "deadlock"))
+
+    def test_team_before_plus_snippets(self):
+        after = apply_snippets((EXAMPLES / "team_before.py").read_text(encoding="utf-8"), snippet_pieces())
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        path = Path(directory) / "team_before.py"
+        path.write_text(after, encoding="utf-8")
+        for reasoning in (None, THOUGHT):
+            with self.subTest(reasoning=reasoning is not None):
+                proxy = self.gateway(reasoning)
+                observations = httpx.Client(transport=SyncBridge(proxy))
+                out, err, _, _ = FilmingFiles.run_file(
+                    None, path, {"http_client": httpx2.AsyncClient(transport=AsyncBridge2(proxy))},
+                    post=lambda url, **kwargs: observations.post(url, **kwargs))
+                self.check(proxy, out)
+                self.assertNotIn("Traceback", err)
 
 
 if __name__ == "__main__":
