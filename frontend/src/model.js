@@ -182,6 +182,48 @@ export function cumulativeProgress(rows = []) {
     });
 }
 
+// C-19-16c (DM-139 ②) : the cumulative token line of one session. x is the step, y the API's cumulative_tokens
+// (input + output, as served). A step without a measured value breaks the line ; a 403 step adds nothing and is
+// marked ; every run of 진전 없음 steps (the STOP step included) is shaded. `after` : drawn after the first STOP.
+export function tokenSeries(rows = []) {
+  const ordered = [...rows].sort((a, b) => a.n - b.n);
+  const firstStop = ordered.find((r) => r.stop)?.n ?? null;
+  const segments = [];
+  let open = null;
+  for (const r of ordered) {
+    if (r.cum == null) {
+      open = null;
+      continue;
+    }
+    if (!open) segments.push((open = []));
+    open.push({ n: r.n, cum: r.cum, after: firstStop != null && r.n > firstStop });
+  }
+  const points = segments.flat();
+  const stalls = [];
+  let run = null;
+  for (const r of ordered) {
+    const still = !r.blocked && (NO_PROGRESS.has(r.state) || !!r.stop);
+    if (still && run && r.n === run.end + 1) run.end = r.n;
+    else if (still) stalls.push((run = { start: r.n, end: r.n }));
+    else run = null;
+  }
+  // A 403 run is labelled once, at its first step.
+  const blocked = ordered.filter((r) => r.blocked).map((r) => r.n);
+  return {
+    points,
+    segments,
+    stops: ordered.filter((r) => r.stop).map((r) => r.n),
+    firstStop,
+    blocked,
+    blockedLabels: blocked.filter((n) => !blocked.includes(n - 1)),
+    stalls,
+    unmeasured: ordered.filter((r) => r.cum == null).length,
+    first: ordered[0]?.n ?? null,
+    last: ordered.at(-1)?.n ?? null,
+    max: Math.max(0, ...points.map((p) => p.cum)),
+  };
+}
+
 // The run of 진전 없음 steps that ends at the first STOP : its first step and how many steps until the STOP.
 export function stallRun(rows = [], firstStop) {
   if (firstStop == null) return null;

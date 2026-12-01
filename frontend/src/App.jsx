@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronsUpDown,
   KeyRound,
+  Layers,
   Link2,
   ListTree,
   Menu,
@@ -38,7 +39,9 @@ import { PageHead, Sessions, Records, Trace } from "./sessions.jsx";
 import Login from "./Login.jsx";
 import logo from "./assets/logo.svg";
 
-// C-19-16 (DM-128 ②) : 모니터링 (개요 · 세션 · 실시간 · 알림) / 설정 (판정 정책 · 연동 · SDK · API 키) / 문서.
+// C-19-16 (DM-128 ②) : 모니터링 (개요 · 세션 · 실시간 · 알림) / 설정 (프로젝트 · 판정 정책 · 연동 · SDK · API 키) / 문서.
+// C-19-16c (DM-139 ①) : 프로젝트 관리 (만들기 · 이름 · 모드 · 제공자 · 삭제) is 설정 › 프로젝트, at the address it
+// always had (#projects), so the links already out there (guides, empty states) land on it unchanged.
 const TEAM = "7비트";
 const DEMO = "demo";
 const VIEW_KEY = "mag:view:v1";
@@ -49,6 +52,7 @@ const monitoring = [
   ["alerts", "알림", ShieldAlert],
 ];
 const settings = [
+  ["projects", "프로젝트", Layers],
   ["policy", "판정 정책", SlidersHorizontal],
   ["integration", "연동 · SDK", Link2],
   ["keys", "API 키", KeyRound],
@@ -65,7 +69,7 @@ const titles = {
   keys: "API 키",
   docs: "문서",
   compare: "비교",
-  projects: "프로젝트 관리",
+  projects: "프로젝트",
   account: "내 계정",
 };
 // Old addresses (before C-19-16) still land on the screen that now holds their content.
@@ -459,18 +463,18 @@ function Switcher({ preview, where, source, projects, setView }) {
           {!preview && (
             <>
               <a
-                href="#projects"
-                className="menu-link"
-                onClick={() => setOpen(false)}
-              >
-                프로젝트 관리
-              </a>
-              <a
                 href="#docs/results"
                 className="menu-link"
                 onClick={() => setOpen(false)}
               >
                 2026-10 데모 기록 (연구 결과)
+              </a>
+              <a
+                href="#projects"
+                className="menu-link"
+                onClick={() => setOpen(false)}
+              >
+                프로젝트 관리
               </a>
             </>
           )}
