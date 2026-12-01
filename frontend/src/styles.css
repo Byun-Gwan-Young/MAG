@@ -1061,6 +1061,45 @@ tbody tr.selected td {
   gap: 10px;
   align-items: baseline;
 }
+/* C-19-16b (PM 12/01, decision 2) : the pipeline sits right under the metrics, its three lines side by side. */
+.overview > .pipeline {
+  flex: none;
+}
+.pipes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px 28px;
+}
+.pipe .small {
+  margin-top: 4px;
+}
+.metrics small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12px;
+}
+.metrics-block > p.answered {
+  margin-top: 4px;
+}
+.answer-mark {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 16px 0;
+}
+.answer-mark .segmented {
+  align-self: flex-start;
+}
+.answer-mark .segmented button {
+  min-height: 44px;
+  padding: 0 14px;
+}
+.error-text {
+  color: var(--stop-fg);
+}
+.reference-metrics .metrics-block {
+  max-width: 560px;
+}
 .pipe b {
   font-weight: 600;
 }

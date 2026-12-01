@@ -56,7 +56,9 @@ test("preview navigation, combined filters, replay, comparison and responsive la
     page.getByRole("heading", { name: /세션 2개 중 1개가\s*step 10에서 교착으로 판정됐습니다/ }),
   ).toBeVisible();
   await expect(page.getByText("83.3%", { exact: true })).toBeVisible();
-  await expect(page.getByText("데모 본 실행 67 세션 기준")).toBeVisible();
+  await expect(
+    page.getByText("출처 : 2026-10 데모 기록 67 세션 (고정 참고값)"),
+  ).toBeVisible();
   await expect(page.locator(".session-row")).toHaveCount(2);
   await page.screenshot({
     path: test.info().outputPath("overview.png"),
@@ -253,11 +255,12 @@ test("authenticated API, project create with CSRF, API failure and polling clean
     return respond({ detail: "Not found" }, 404);
   });
   await page.goto("/");
-  // Signed in, the demo records come from the query API (summary · sessions · steps).
-  await expect(page.getByText("데모 본 실행 67 세션 기준")).toBeVisible();
-  await nav(page, "세션").click();
+  // C-19-16b : signed in without a project, 개요 is the empty state (no demo numbers in its place) ;
+  // the demo records come from the query API under 전체 기록 (summary · sessions · steps).
+  await expect(page.getByText("아직 프로젝트가 없습니다")).toBeVisible();
+  await expect(page.getByText("83.3%", { exact: true })).toHaveCount(0);
+  await page.goto("/#records");
   await page.locator(".table-link").first().click();
-  await page.getByRole("button", { name: "전체 트레이스 열기" }).click();
   await expect(page.getByRole("heading", { name: /^step 1 · / })).toBeVisible();
   await page.getByRole("button", { name: "다음 단계", exact: true }).click();
   await expect(page.getByRole("heading", { name: /^step 2 · / })).toBeVisible();
@@ -266,7 +269,9 @@ test("authenticated API, project create with CSRF, API failure and polling clean
   await page
     .getByRole("button", { name: "프로젝트 만들기", exact: true })
     .click();
-  await expect(page.getByRole("button", { name: /로컬 실험/ })).toBeVisible();
+  await expect(
+    page.locator("#main-content").getByRole("button", { name: /로컬 실험/ }),
+  ).toBeVisible();
   expect(calls).toEqual([
     {
       name: "로컬 실험",
@@ -275,7 +280,7 @@ test("authenticated API, project create with CSRF, API failure and polling clean
       csrf_token: user.csrf_token,
     },
   ]);
-  await page.getByRole("button", { name: /로컬 실험/ }).click();
+  await page.locator("#main-content").getByRole("button", { name: /로컬 실험/ }).click();
   await page
     .getByRole("button", { name: "owned-session", exact: true })
     .click();
@@ -483,7 +488,10 @@ test("C-19-8K: key issue shows the raw key once, list, revoke, project mode, gui
     page.getByText("이 프로젝트에 발급한 키가 없습니다"),
   ).toBeVisible();
   await openProjects(page);
-  await page.getByRole("button", { name: /키 실험/ }).click();
+  await page
+    .locator("#main-content")
+    .getByRole("button", { name: /키 실험/ })
+    .click();
   await expect(page.getByRole("radio", { name: /관측/ })).toHaveAttribute(
     "aria-checked",
     "true",
@@ -499,12 +507,12 @@ test("C-19-8K: key issue shows the raw key once, list, revoke, project mode, gui
     ["/api/projects/5", { mode: "block", csrf_token: user.csrf_token }],
   ]);
   await page.goto("/?preview=1#guide");
-  await page.getByRole("button", { name: /2.*프로젝트와 키/ }).click();
+  await page.locator("#main-content").getByRole("button", { name: /2.*프로젝트와 키/ }).click();
   await expect(page.getByRole("link", { name: "API 키 관리 열기", exact: true })).toBeVisible();
-  await page.getByRole("button", { name: /3.*예제 파일 저장/ }).click();
+  await page.locator("#main-content").getByRole("button", { name: /3.*예제 파일 저장/ }).click();
   await expect(page.locator('pre[aria-label="Python 예제"]')).toContainText(`${new URL(page.url()).origin}/v1`);
   await expect(page.locator('pre[aria-label="Python 예제"]')).toContainText("X-Guardrail-Key");
-  await page.getByRole("button", { name: /6.*MAG 기록 찾기/ }).click();
+  await page.locator("#main-content").getByRole("button", { name: /6.*MAG 기록 찾기/ }).click();
   await expect(page.getByRole("link", { name: "시스템 구조의 연결 계약" })).toBeVisible();
   await expect(page.getByText("API 키 관리 HTTP API가 없습니다")).toHaveCount(
     0,
@@ -565,7 +573,7 @@ test("C-19-8P: pick the LLM provider on create, see it in the list, change it", 
   await page
     .getByRole("button", { name: "프로젝트 만들기", exact: true })
     .click();
-  const item = page.getByRole("button", { name: /제공자 실험/ });
+  const item = page.locator("#main-content").getByRole("button", { name: /제공자 실험/ });
   await expect(item).toContainText("Anthropic (Claude)");
   await item.click();
   const change = page.getByLabel("바꿀 제공자");
@@ -574,7 +582,7 @@ test("C-19-8P: pick the LLM provider on create, see it in the list, change it", 
   await expect(save).toBeDisabled();
   await change.selectOption("upstage");
   await save.click();
-  await expect(page.getByRole("button", { name: /제공자 실험/ })).toContainText(
+  await expect(page.locator("#main-content").getByRole("button", { name: /제공자 실험/ })).toContainText(
     "Upstage (Solar)",
   );
   expect(writes).toEqual([
@@ -592,7 +600,7 @@ test("C-19-8P: pick the LLM provider on create, see it in the list, change it", 
   const html = await page.content();
   expect(html).not.toContain("https://api.");
   await page.goto("/?preview=1#guide");
-  await page.getByRole("button", { name: /2.*프로젝트와 키/ }).click();
+  await page.locator("#main-content").getByRole("button", { name: /2.*프로젝트와 키/ }).click();
   await expect(page.getByText("MAG는 모델 제공자 키를 저장하지 않고 요청할 때 전달합니다.", { exact: false })).toBeVisible();
 });
 
@@ -663,7 +671,7 @@ test("C-19-9b: step tokens, cumulative bar with STOP, basis lines, utterance exc
   await table.getByRole("button", { name: "2단계 펼치기" }).click();
   await expect(table.locator(".step-expanded").nth(1)).toContainText("이 단계에 저장된 발화가 없습니다");
   await page.goto("/#projects");
-  await page.getByRole("button", { name: /실행기/ }).click();
+  await page.locator("#main-content").getByRole("button", { name: /실행기/ }).click();
   const log = page.getByRole("radiogroup", { name: "발화 기록" });
   await expect(log.getByRole("radio", { name: /끄기/ })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByText("켜면 에이전트 응답 본문 앞부분을 7 일 동안 저장해")).toBeVisible();
@@ -722,7 +730,10 @@ test("C-19-9c: delete a project only after typing its name; it leaves the list",
     return respond({ detail: "Not found" }, 404);
   });
   await page.goto("/#projects");
-  await page.getByRole("button", { name: /시험 프로젝트/ }).click();
+  await page
+    .locator("#main-content")
+    .getByRole("button", { name: /시험 프로젝트/ })
+    .click();
   await page
     .getByRole("button", { name: "프로젝트 삭제", exact: true })
     .click();
@@ -751,11 +762,11 @@ test("C-19-9c: delete a project only after typing its name; it leaves the list",
   await expect(page.getByRole("status")).toContainText(
     "'시험 프로젝트' 프로젝트를 삭제했습니다.",
   );
-  await expect(page.getByRole("button", { name: /시험 프로젝트/ })).toHaveCount(
+  await expect(page.locator("#main-content").getByRole("button", { name: /시험 프로젝트/ })).toHaveCount(
     0,
   );
   await expect(
-    page.getByRole("button", { name: /남길 프로젝트/ }),
+    page.locator("#main-content").getByRole("button", { name: /남길 프로젝트/ }),
   ).toBeVisible();
   await expect(page.getByText("프로젝트 모드")).toHaveCount(0);
   expect(writes).toEqual([
