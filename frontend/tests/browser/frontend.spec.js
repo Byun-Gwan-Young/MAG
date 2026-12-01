@@ -514,6 +514,8 @@ test("C-19-8K: key issue shows the raw key once, list, revoke, project mode, gui
   await expect(page.locator('pre[aria-label="Python 예제"]')).toContainText("X-Guardrail-Key");
   await page.locator("#main-content").getByRole("button", { name: /6.*MAG 기록 찾기/ }).click();
   await expect(page.getByRole("link", { name: "시스템 구조의 연결 계약" })).toBeVisible();
+  await expect(page.locator('pre[aria-label="관측 함수"]')).toContainText(`${new URL(page.url()).origin}/sessions/observations`);
+  await expect(page.locator('pre[aria-label="관측 함수"]')).toContainText("termination_context");
   await expect(page.getByText("API 키 관리 HTTP API가 없습니다")).toHaveCount(
     0,
   );

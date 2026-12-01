@@ -765,6 +765,33 @@ response = client.chat.completions.create(
 print(response.choices[0].message.content)
 print("MAG 세션 ID:", session_id)`;
 
+// C-19-17 (DM-135, DM-136) : the judgement needs observations. One observation per agent utterance, with the
+// termination context (without it every step is unmeasured and no STOP comes). examples/autogen has the full example.
+const MAG_OBSERVE_EXAMPLE = `import httpx  # openai 를 설치하면 함께 설치됩니다
+
+# 연결 코드와 같은 파일에 둡니다 (os · session_id 를 그대로 씁니다).
+# 에이전트가 한 번 말할 때마다 (step 1, 2, 3 …) 같은 세션으로 관측 하나를 보냅니다.
+# open_issues · adopted : 그 발화에서 읽은 미해결 쟁점 · 합의 항목 (읽지 못했으면 None)
+def mag_observe(step, agent, open_issues, adopted):
+    httpx.post(
+        "https://mag.ai.kr/sessions/observations",
+        headers={
+            "X-Guardrail-Key": os.environ["MAG_API_KEY"],
+            "X-Guardrail-Session": session_id,
+        },
+        json={
+            "step_id": step,
+            "agent_id": agent,
+            "llm_turns": [step],
+            "progress_source": "conversation",
+            "progress_metric": {"conversation": ["adopted_items", "new_issue_ids"], "artifact": []},
+            "conversation": {"source_kind": "structured",
+                             "open_issue_ids": open_issues, "adopted_items": adopted},
+            "termination_context": {"declaration": "none", "source_kind": "scenario_rule",
+                                    "evidence": "완료 선언 없음"},
+        },
+    ).raise_for_status()`;
+
 // PR #6 : the connection guide (상세 7 단계 · 요약). C-19-16 : it sits whole on 연동 · SDK ; the reading notes and
 // the representative session go to 문서 › 사용 가이드 (part="reading").
 export function Guide({ part, open, representative }) {
@@ -797,6 +824,7 @@ export function Guide({ part, open, representative }) {
     <GuideQuickstart
       origin={origin}
       example={MAG_PYTHON_EXAMPLE.replace("https://mag.ai.kr", origin)}
+      observe={MAG_OBSERVE_EXAMPLE.replace("https://mag.ai.kr", origin)}
     />
   );
 }

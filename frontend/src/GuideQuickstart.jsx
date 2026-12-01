@@ -34,7 +34,7 @@ function savedGuideView() {
   }
 }
 
-export default function GuideQuickstart({ origin, example }) {
+export default function GuideQuickstart({ origin, example, observe }) {
   const [step, setStep] = useState(0);
   const [view, setView] = useState(savedGuideView);
   const [viewStatus, setViewStatus] = useState("");
@@ -90,7 +90,10 @@ nano mag_example.py`;
         <CopyCode label="MAG 연결 코드" code={example} />
         </div></div>
         <p>출력된 세션 ID는 <a href={`${origin}/#projects`} target="_blank" rel="noreferrer">프로젝트 세션</a>에서 찾을 수 있습니다.</p>
-        <p>교착 판정에는 단계별 작업 상태와 도구 결과도 필요합니다. <a href="#system">시스템 구조의 연결 계약</a>에서 관측 기록 전송 양식을 확인하세요.</p>
+        <h3>판정 받기 : 관측 보내기</h3>
+        <p>모델 요청만 보내면 기록만 남고 STOP 은 나지 않습니다. 에이전트가 한 번 말할 때마다 같은 세션으로 관측을 보내세요. <code>termination_context</code> 가 없으면 판정되지 않습니다.</p>
+        {observe && <CopyCode label="관측 함수" code={observe} />}
+        <p>AutoGen 전체 예제 (발화 끝 두 줄 <code>쟁점:</code> · <code>합의:</code> 읽기, 403 처리) 는 저장소의 <code>examples/autogen</code> 에 있습니다. 다른 관측 값은 <a href="#system">시스템 구조의 연결 계약</a>에서 확인하세요.</p>
         <p className="muted">이 브라우저에서 보기 설정을 기억합니다. 사이트 데이터를 삭제하면 상세 가이드가 다시 열립니다.</p>
       </div>
     </Panel>
@@ -173,7 +176,9 @@ nano mag_example.py`;
           <div className="notice guide-result"><strong>확인할 결과</strong><p>터미널과 MAG 화면에 같은 세션 ID가 보이면 요청 기록까지 확인한 것입니다.</p></div>
           <details><summary>목록에 기록이 안 보여요</summary><p>운영 사이트인지, 키를 발급한 프로젝트와 로그인 계정이 같은지 확인하세요. 새로고침 후 프로젝트를 다시 선택하세요. 목록은 여러 페이지일 수 있습니다. 로컬의 데모 미리보기는 저장된 실험만 보여줍니다.</p></details>
           <h4>다음으로, 가드레일 판정 연결하기</h4>
-          <p>여기까지는 모델 요청 한 번의 연결 확인입니다. 교착 판정을 받으려면 프로그램이 같은 세션으로 단계별 업무 상태와 도구 결과도 보내야 합니다. <a href="#system">시스템 구조의 연결 계약</a>에서 관측 기록 전송 양식을 확인하세요.</p>
+          <p>여기까지는 모델 요청 한 번의 연결 확인입니다. 모델 요청만 보내면 기록만 남고 STOP 은 나지 않습니다. 교착 판정을 받으려면 에이전트가 한 번 말할 때마다 같은 세션으로 관측을 보내세요. <code>termination_context</code> 가 없으면 판정되지 않습니다.</p>
+          {observe && <CopyCode label="관측 함수" code={observe} />}
+          <p>AutoGen 전체 예제는 저장소의 <code>examples/autogen</code> 에 있습니다. 다른 관측 값은 <a href="#system">시스템 구조의 연결 계약</a>에서 확인하세요.</p>
         </>}
         {step === 6 && <>
           <p>연결 방법이 익숙해졌다면 다음부터는 핵심 설정과 코드만 확인하세요.</p>
