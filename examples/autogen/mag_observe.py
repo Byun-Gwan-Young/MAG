@@ -49,8 +49,15 @@ def parse_signals(text):
     return found.get("쟁점"), found.get("합의")
 
 
+def is_event(message):
+    """AutoGen 이 발화와 함께 내보내는 이벤트 (ThoughtEvent · ToolCallRequestEvent 등, 이름이 Event 로 끝남) 인지."""
+    return type(message).__name__.endswith("Event")
+
+
 def observation(step, agent, text):
-    """한 발화의 관측 본문. llm_turns = [step] : 에이전트 하나가 한 번 말할 때 모델 요청이 한 번 (재시도 없음)."""
+    """한 발화의 관측 본문. llm_turns = [step] : MAG 는 세션의 모델 요청에 도착 순서대로 1, 2, 3 … 번호를 매기고
+    (에이전트 구분 없음), 관측의 llm_turns 는 이미 온 요청 중 아직 다른 관측에 쓰이지 않은 번호여야 한다.
+    에이전트 하나가 한 번 말할 때 모델 요청이 한 번 (재시도 없음) 이므로 n 번째 발화 = n 번째 요청."""
     issues, adopted = parse_signals(text)
     return {
         "step_id": step,
@@ -102,7 +109,9 @@ class MagObserver:
 
     def __call__(self, message):
         source, text = getattr(message, "source", None), getattr(message, "content", None)
-        if not self.enabled or source in (None, "user") or not isinstance(text, str):
+        # AutoGen 의 이벤트 (ThoughtEvent : 모델의 reasoning_content 등) 는 발화가 아니다. 세면 모델 요청 한 번에
+        # 관측이 둘이 되어 llm_turns 가 어긋나고 MAG 가 409 로 거절한다.
+        if not self.enabled or source in (None, "user") or not isinstance(text, str) or is_event(message):
             return None
         self.step += 1
         body = observation(self.step, source, text)

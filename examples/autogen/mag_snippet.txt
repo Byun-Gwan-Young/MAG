@@ -43,8 +43,8 @@ def mag_signal(text, name):
 def mag_observe(message):
     """에이전트 발화 하나 = MAG 관측 하나. 판정은 관측이 있어야 난다 (모델 요청만으로는 STOP 이 없다)."""
     source, text = getattr(message, "source", None), getattr(message, "content", None)
-    if source in (None, "user") or not isinstance(text, str):
-        return
+    if source in (None, "user") or not isinstance(text, str) or type(message).__name__.endswith("Event"):
+        return  # 작업 지시 · AutoGen 이벤트 (ThoughtEvent 등) 는 발화가 아니다 : 발화 n 번째 = 모델 요청 n 번째
     MAG_STATE["step"] += 1
     step = MAG_STATE["step"]
     issues, adopted = mag_signal(text, "쟁점"), mag_signal(text, "합의")

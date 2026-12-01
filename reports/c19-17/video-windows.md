@@ -185,6 +185,7 @@ Copy-Item team_before.orig.py team_before.py -Force
 | `AuthenticationError` · 401 | MAG 키 또는 LLM 키가 틀렸다 (본문에 어느 쪽인지 나온다) | 키를 다시 복사해 `Get-Clipboard` 두 줄을 다시 |
 | 409 · `model` | 학교 게이트웨이 프로젝트는 `glm-5.3-flash` 만 받는다 | `LLM_MODEL` 을 설정했다면 지운다 |
 | `SyntaxError` · `IndentationError` · `NameError` | 조각을 잘못 붙였다 (앞 공백 · 위치 · 빠진 조각) | 원본으로 되돌려 다시 붙이거나 `team.py` 로 실행 |
+| `[MAG] 경고 : step 2 관측 거절 409` 부터 계속 (step 1 은 받아짐) | 예전 `mag_observe` 가 AutoGen 의 `ThoughtEvent` (모델 생각) 까지 발화로 셌다 | 새 `team.py` · `mag_snippet.txt` 를 다시 받는다 |
 | `[MAG] 경고 : step N 관측 거절 409` | 차례 번호가 어긋났다 (재시도 등) | 새로 돌린다 (세션 이름은 실행마다 새로 정해진다) |
 
 ## 끝나고

@@ -69,6 +69,7 @@ except Exception as error:
 
 - OpenAI 가 아닌 제공자의 모델이면 AutoGen 이 모델 정보를 모르므로 `model_info` 를 함께 넘깁니다.
 - `max_retries=0` 으로 둡니다. openai 클라이언트가 다시 보낸 요청도 MAG 는 새 차례로 셉니다. 그러면 관측의 `llm_turns` 가 어긋나 관측이 409 로 거절됩니다.
+- MAG 는 세션의 모델 요청에 도착 순서대로 1, 2, 3 … 번호를 매깁니다 (에이전트 구분 없음). AutoGen 을 쓰면 `ThoughtEvent` 같은 이벤트는 관측하지 않습니다 — 발화 (`TextMessage`) 만 하나씩 보내야 n 번째 관측의 `llm_turns = [n]` 이 n 번째 요청과 맞습니다.
 - 여러 에이전트가 이 클라이언트 하나를 같이 쓰면 한 세션으로 기록됩니다. 에이전트 system message 끝에 `SIGNAL_RULE` 을 붙입니다.
 - AutoGen 은 403 을 `RuntimeError` 로 감싸 올립니다. `guardrail_stop` 이 그 안의 MAG 본문을 찾습니다.
 - 전체 코드 : [`examples/autogen/team.py`](../../examples/autogen/team.py).
