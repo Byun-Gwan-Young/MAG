@@ -78,7 +78,7 @@ test("preview navigation, combined filters, replay, comparison and responsive la
   await expect(page.getByRole("heading", { name: /^step 2 · / })).toBeVisible();
   await page.getByRole("button", { name: "첫 STOP으로" }).click();
   await expect(page.locator(".stop-message")).toBeVisible();
-  for (const name of ["세션", "실시간", "알림", "판정 정책", "연동 · SDK", "API 키", "문서"]) {
+  for (const name of ["세션", "실시간", "알림", "프로젝트", "판정 정책", "연동 · SDK", "API 키", "문서"]) {
     await nav(page, name).click();
     await expect(
       page.getByRole("heading", { level: 1, name, exact: true }),
@@ -91,7 +91,7 @@ test("preview navigation, combined filters, replay, comparison and responsive la
     ["system", "연동 · SDK"],
     ["guide", "연동 · SDK"],
     ["compare/DEMO-CT", "비교"],
-    ["projects", "프로젝트 관리"],
+    ["projects", "프로젝트"],
     ["account", "내 계정"],
   ]) {
     await page.goto(`/?preview=1#${hash}`);
