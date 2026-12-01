@@ -932,7 +932,8 @@ function ProviderSelect({ providers, value, onChange, label: text, disabled }) {
   );
 }
 
-export function Projects({ user, preview }) {
+// C-19-16b : onChanged lets the shell re-read the project list (the switcher shows the picked project's name).
+export function Projects({ user, preview, onChanged }) {
   const projects = useResource(
     (signal) =>
       preview ? Promise.resolve([]) : request("/api/projects", { signal }),
@@ -978,6 +979,7 @@ export function Projects({ user, preview }) {
       });
       setName("");
       projects.retry();
+      onChanged?.();
     } catch (e) {
       setError(e);
     } finally {
@@ -1002,6 +1004,7 @@ export function Projects({ user, preview }) {
         csrf_token: user.csrf_token,
       });
       projects.retry();
+      onChanged?.();
     } catch (e) {
       setError(e);
     } finally {
@@ -1021,6 +1024,7 @@ export function Projects({ user, preview }) {
       });
       setNextProvider(null);
       projects.retry();
+      onChanged?.();
     } catch (e) {
       setError(e);
     } finally {
@@ -1045,6 +1049,7 @@ export function Projects({ user, preview }) {
           : "발화 기록을 껐습니다. 이 프로젝트에 저장된 발화를 모두 지웠습니다.",
       );
       projects.retry();
+      onChanged?.();
     } catch (e) {
       setError(e);
     } finally {
@@ -1076,6 +1081,7 @@ export function Projects({ user, preview }) {
         `'${target.name}' 프로젝트를 삭제했습니다. 키는 모두 폐기했고 세션 기록은 지웠습니다.`,
       );
       projects.retry();
+      onChanged?.();
     } catch (e) {
       setError(e);
       setDeleting(false);

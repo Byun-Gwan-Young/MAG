@@ -27,6 +27,7 @@ See ``storage/README.md`` for known limits and integration handoff items.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from psycopg.types.json import Jsonb
@@ -1110,3 +1111,142 @@ def list_session_utterances(session_id):
                 (session_id,),
             )
             return _rows_dict(cursor)
+
+
+# --- C-19-16b (DM-130) : live metrics — which sessions have a known answer, and the rows the metrics are counted from --
+# Read-only, except set_session_label (one value per session). Numbers, decisions and times only : no judgement
+# sentence, no observation data, no text.
+SCENARIO_ANSWER = re.compile(r"DEMO-[A-Z]+-(normal|stall)-v[0-9]+")
+SESSION_LABELS = ("normal", "stall")
+METRIC_SESSION_LIMIT = 5000
+
+
+def scenario_answer(scenario_key):
+    """'normal' / 'stall' when the scenario key itself says what the session should do, else None."""
+    match = SCENARIO_ANSWER.fullmatch(scenario_key) if isinstance(scenario_key, str) else None
+    return match.group(1) if match else None
+
+
+def set_session_label(session_id, expected, user_id):
+    """Store (or with ``expected=None`` remove) the user's answer for one live session.
+
+    The caller (backend) has already checked that the user owns the session. A session whose scenario key decides
+    the answer is refused with ValueError('answered by scenario'). Returns {'expected', 'by'}."""
+
+    session_id = _validate_nonempty(session_id, "session_id")
+    if expected is not None and expected not in SESSION_LABELS:
+        raise ValueError("expected must be normal, stall or null")
+    user_id = _validate_positive_int(user_id, "user_id")
+    with get_connection() as conn:
+        with conn.cursor() as cursor:
+            _require_live_session(cursor, session_id, lock=True)
+            cursor.execute(
+                """
+                SELECT sc.scenario_key
+                FROM sessions s
+                JOIN scenarios sc ON sc.id = s.scenario_id
+                WHERE s.id = %s
+                """,
+                (session_id,),
+            )
+            row = cursor.fetchone()
+            if row is not None and scenario_answer(row[0]) is not None:
+                raise ValueError("answered by scenario")
+            if expected is None:
+                cursor.execute("DELETE FROM session_labels WHERE session_id = %s", (session_id,))
+                return {"expected": None, "by": None}
+            cursor.execute(
+                """
+                INSERT INTO session_labels (session_id, expected, marked_by)
+                VALUES (%s, %s, %s)
+                ON CONFLICT (session_id) DO UPDATE
+                SET expected = EXCLUDED.expected,
+                    marked_by = EXCLUDED.marked_by,
+                    marked_at = CURRENT_TIMESTAMP
+                """,
+                (session_id, expected, user_id),
+            )
+            return {"expected": expected, "by": "user"}
+
+
+_FACTS_SQL = """
+    SELECT
+        s.id, s.status, s.guardrail_mode, s.started_at,
+        sc.scenario_key,
+        sl.expected AS label,
+        COALESCE(r.refused, 0) AS refused_requests,
+        r.first_step AS first_refused_step
+    FROM sessions s
+    JOIN scenarios sc ON sc.id = s.scenario_id
+    LEFT JOIN session_labels sl ON sl.session_id = s.id
+    LEFT JOIN (
+        SELECT session_id, COUNT(*) AS refused, MIN(step) AS first_step
+        FROM llm_calls
+        WHERE status_code = 403
+        GROUP BY session_id
+    ) r ON r.session_id = s.id
+"""
+
+
+def _with_answer(row):
+    answer = scenario_answer(row.get("scenario_key"))
+    row["expected"] = answer or row.get("label")
+    row["expected_by"] = "scenario" if answer else ("user" if row.get("label") else None)
+    return row
+
+
+def get_session_facts(session_ids):
+    """{session id: {scenario_key, expected, expected_by, refused_requests, first_refused_step}} for live sessions.
+
+    ``expected_by`` is 'scenario' when the scenario key decides the answer, 'user' for a stored label, else None.
+    Unknown ids are simply absent."""
+
+    ids = [i for i in (session_ids or []) if isinstance(i, str) and i]
+    if not ids:
+        return {}
+    with get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(_FACTS_SQL + " WHERE s.id = ANY(%s) AND s.source = 'live'", (ids,))
+            rows = [_with_answer(r) for r in _rows_dict(cursor)]
+    keys = ("scenario_key", "expected", "expected_by", "refused_requests", "first_refused_step")
+    return {r["id"]: {k: r[k] for k in keys} for r in rows}
+
+
+def get_project_metric_rows(project_id, since):
+    """The rows one project's live metrics are counted from : its live sessions started at or after ``since`` (newest
+    first, at most METRIC_SESSION_LIMIT) with their answer and 403 counts, and those sessions' judgements (decision,
+    the rule's judgement_ns and the 2nd judgement's numbers only)."""
+
+    project_id = _validate_positive_int(project_id, "project_id")
+    with get_connection() as conn:
+        with conn.cursor() as cursor:
+            cursor.execute(
+                _FACTS_SQL + """
+                WHERE sc.project_id = %s
+                  AND s.source = 'live'
+                  AND s.started_at >= %s
+                ORDER BY s.started_at DESC, s.id
+                LIMIT %s
+                """,
+                (project_id, since, METRIC_SESSION_LIMIT),
+            )
+            sessions = [_with_answer(r) for r in _rows_dict(cursor)]
+            ids = [s["id"] for s in sessions]
+            judgements = []
+            if ids:
+                cursor.execute(
+                    """
+                    SELECT
+                        session_id, step, decision, judgement_ns,
+                        (result_data -> 'second_stage' ->> 'called')::boolean AS second_called,
+                        (result_data -> 'second_stage' ->> 'would_cancel')::boolean AS second_would_cancel,
+                        (result_data -> 'second_stage' ->> 'cancelled')::boolean AS second_cancelled,
+                        (result_data -> 'second_stage' ->> 'ms')::double precision AS second_ms
+                    FROM judgements
+                    WHERE session_id = ANY(%s)
+                    ORDER BY session_id, step, id
+                    """,
+                    (ids,),
+                )
+                judgements = _rows_dict(cursor)
+    return {"sessions": sessions, "judgements": judgements, "truncated": len(sessions) >= METRIC_SESSION_LIMIT}

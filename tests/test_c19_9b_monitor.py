@@ -549,6 +549,7 @@ class LiveApiUtteranceTests(LiveApiTokenTests):
             self.reads.append(session_id)
             return self.stored.get(session_id, [])
         self.enterContext(mock.patch.object(live_router.live, 'list_session_utterances', utterances))
+        self.enterContext(mock.patch.object(live_router.live, 'get_session_facts', lambda ids: {}))  # C-19-16b
 
     def test_a_project_that_is_on_shows_each_steps_excerpt_in_the_detail_only(self):
         self.sign_in(7)

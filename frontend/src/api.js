@@ -51,6 +51,14 @@ export const patch = (path, body) =>
     body: JSON.stringify(body),
   });
 
+// C-19-16b: PUT /api/live/sessions/{id}/label (the CSRF token goes in the body, like every other write).
+export const put = (path, body) =>
+  request(path, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
 // C-19-9c: DELETE /api/projects/{id} (the CSRF token goes in the body, like every other write).
 export const remove = (path, body) =>
   request(path, {

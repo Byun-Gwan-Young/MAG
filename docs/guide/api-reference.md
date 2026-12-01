@@ -87,6 +87,8 @@
 | `POST /api/keys/{id}/revoke` | 키 폐기 |
 | `GET /api/projects/{id}/sessions` | 프로젝트의 세션 목록 |
 | `GET /api/live/sessions` · `GET /api/live/sessions/{id}` | 실시간 모니터 : 내 게이트웨이 세션과 step 별 판정 · 근거 · (켰다면) 발화 |
+| `GET /api/live/metrics?project_id=<id>&period=1h\|24h\|7d` | C-19-16b : 프로젝트 하나의 실시간 지표 — 세션 · STOP · 차단 (403) · 판정 지연 p50 · p99 (1 차 · 2 차) · 2 차 섀도우 결과 · 정답 있는 세션의 보존 · 오탐 · 교착 판정 (분자 · 분모). 남의 프로젝트 · 데모 프로젝트는 404 |
+| `PUT /api/live/sessions/{id}/label` | C-19-16b : 세션의 정답 표시 `{"expected": "normal" \| "stall" \| null, "csrf_token": "…"}`. 시나리오 ID 로 정해진 세션은 409 |
 
 ## 3. 조회 API (데모 기록, 읽기 전용)
 

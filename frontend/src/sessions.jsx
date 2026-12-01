@@ -12,7 +12,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { request } from "./api.js";
+import { put, request } from "./api.js";
 import { Empty, ErrorBox, Loading, useResource } from "./components.jsx";
 import {
   downloadable,
@@ -296,7 +296,7 @@ const shortDate = (v) =>
 // --- 세션 (02) ---
 
 export function Sessions({ data, ctx, open }) {
-  const demo = !ctx.project;
+  const demo = ctx.showDemo;
   const [period, setPeriod] = useState("24h");
   const [verdict, setVerdict] = useState("");
   const [type, setType] = useState("");
@@ -320,6 +320,19 @@ export function Sessions({ data, ctx, open }) {
       ? null
       : rows.find((s) => s.first_stop != null) || rows[0]) ||
     null;
+  if (!demo && ctx.projectsLoading)
+    return <Loading text="프로젝트를 읽는 중입니다" />;
+  if (!demo && !ctx.project)
+    return (
+      <div className="stack">
+        <PageHead title="세션" />
+        <Empty title="아직 프로젝트가 없습니다">
+          프로젝트를 만들고 MAG 키로 에이전트를 연결하면 세션이 쌓입니다.{" "}
+          <a href="#projects">프로젝트 만들기</a> · 2026-10 데모 기록은{" "}
+          <a href="#records">전체 기록</a>
+        </Empty>
+      </div>
+    );
   return (
     <div className="with-aside">
       <div className="with-aside-main">
@@ -507,6 +520,7 @@ function SidePanel({ session, data, ctx, open, close }) {
                 <dd>{label(s.mode)}</dd>
               </div>
             </dl>
+            <AnswerMark session={s} user={ctx.user} />
             <div className="actions">
               <button
                 className="primary"
@@ -548,8 +562,10 @@ function SidePanel({ session, data, ctx, open, close }) {
 
 // 2nd judgement : on a gateway session the basis line of the STOP step carries it ; the demo records predate it.
 function secondStage(stopRow, s) {
-  const text = stopRow?.basis?.match(/2 ?차 판정 ?:?([^.]*)/)?.[0];
-  if (text) return text.replace(/^2 ?차 판정 ?:? ?/, "");
+  // The note is the last part of the basis line (service/basis.line) ; it holds a decimal ("진전 확률 0.93"), so take
+  // it to the end of the line, not to the first period (C-19-16b : it showed "진전 확률 0").
+  const text = stopRow?.basis?.match(/2 ?차 판정 ?: ?(.*)$/)?.[1];
+  if (text) return text;
   if (s.project_id == null) return "기록 없음 (2 차 판정 도입 전 기록)";
   return s.first_stop != null ? "기록 없음" : "STOP 차례에만 붙습니다";
 }
@@ -721,10 +737,84 @@ export function Trace({ data, ctx, selectedId }) {
     return <Loading text="세션 단계의 판정 기록을 읽는 중입니다" />;
   if (detail.error)
     return <ErrorBox error={detail.error} retry={detail.retry} />;
-  return <TraceView session={detail.data.session} rows={detail.data.rows} />;
+  return (
+    <TraceView
+      session={detail.data.session}
+      rows={detail.data.rows}
+      answer={<AnswerMark session={detail.data.session} user={ctx.user} />}
+    />
+  );
 }
 
-function TraceView({ session: s, rows }) {
+// C-19-16b (DM-130 ③) : what this gateway session should have done — 정상 / 교착 / 표시 안 함. One value is stored
+// (PUT /api/live/sessions/{id}/label). A session whose scenario key decides it is locked (PM 12/01, decision 3).
+// The demo records have no button. Saving changes this button only : the 개요 metrics are read again when 개요 opens,
+// and the session's detail when it is opened again (a full refresh would reload the whole screen and lose the row).
+export function AnswerMark({ session: s, user }) {
+  const [value, setValue] = useState(s.expected ?? null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  if (s.project_id == null || s.project_id < 0) return null;
+  const locked = s.expected_by === "scenario";
+  const save = async (next) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const saved = await put(
+        `/api/live/sessions/${encodeURIComponent(s.id)}/label`,
+        { expected: next, csrf_token: user?.csrf_token || "" },
+      );
+      setValue(saved.expected ?? null);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const name = { normal: "정상", stall: "교착" };
+  return (
+    <div className="answer-mark" role="group" aria-label="이 세션의 정답">
+      <div className="field-label">이 세션의 정답</div>
+      {locked ? (
+        <p>
+          <b>{name[value] || "—"}</b>{" "}
+          <span className="muted small">
+            시나리오 ID {s.scenario_key} 로 정해짐
+          </span>
+        </p>
+      ) : (
+        <div className="segmented">
+          {[
+            ["normal", "정상"],
+            ["stall", "교착"],
+            [null, "표시 안 함"],
+          ].map(([key, text]) => (
+            <button
+              key={String(key)}
+              type="button"
+              aria-pressed={value === key}
+              disabled={busy}
+              onClick={() => save(key)}
+            >
+              {text}
+            </button>
+          ))}
+        </div>
+      )}
+      <p className="muted small">
+        정상 작업 보존 · 오탐은 정답 있는 세션에서만 셉니다. 저장하는 것은 이 값
+        하나입니다.
+      </p>
+      {error && (
+        <p className="error-text small" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TraceView({ session: s, rows, answer }) {
   const [index, setIndex] = useState(0);
   const [playing, setPlaying] = useState(false);
   useEffect(() => {
@@ -829,6 +919,7 @@ function TraceView({ session: s, rows }) {
           <dd className="num">{run ? `${run.until} step` : "—"}</dd>
         </div>
       </dl>
+      {answer}
       {!rows.length ? (
         <Empty title="이 세션에는 재생할 단계 기록이 없습니다" />
       ) : (

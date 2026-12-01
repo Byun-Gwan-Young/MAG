@@ -5,10 +5,15 @@ import { ArrowRight } from "lucide-react";
 import { request } from "./api.js";
 import { Empty, ErrorBox, Loading, useResource } from "./components.jsx";
 import {
+  answeredBasis,
   cumulativeProgress,
   featured,
+  latencyText,
+  metricsBasis,
   number,
+  offReason,
   percent,
+  ratio,
   stallRun,
   summarySentence,
   withinPeriod,
@@ -44,22 +49,54 @@ export function useGateway(ctx) {
 
 // --- 개요 (01) ---
 
+// C-19-16b (DM-130 ②③) : one project's live metrics for the period, counted on the server.
+export function useLiveMetrics(ctx, period) {
+  return useResource(
+    (signal) =>
+      ctx.project
+        ? request(
+            `/api/live/metrics?project_id=${ctx.project.id}&period=${period}`,
+            { signal },
+          )
+        : Promise.resolve(null),
+    [ctx.project?.id, period, ctx.revision],
+  );
+}
+
+const PERIOD_NAMES = { "1h": "1시간", "24h": "24시간", "7d": "7일" };
+
+// Signed in without a project (PM 12/01, decision 1) : no demo numbers in their place.
+export function NoProject() {
+  return (
+    <Empty title="아직 프로젝트가 없습니다">
+      프로젝트를 만들고 MAG 키로 에이전트를 연결하면 이 화면에 실시간 세션이
+      쌓입니다. <a href="#projects">프로젝트 만들기</a> ·{" "}
+      <a href="#integration">연동 · SDK</a> · 2026-10 데모 기록은{" "}
+      <a href="#docs/results">문서 › 연구 결과</a>
+    </Empty>
+  );
+}
+
 export function Overview({ data, ctx }) {
-  const demo = !ctx.project;
+  const demo = ctx.showDemo;
   const [period, setPeriod] = useState("24h");
+  const metrics = useLiveMetrics(ctx, period);
   const sessions = demo
     ? featured(data.sessions, FEATURED)
     : withinPeriod(ctx.liveRows, period);
   const shown = sessions.slice(0, OVERVIEW_ROWS);
   const details = useSessionDetails(ctx, data, shown);
+  if (!demo && ctx.projectsLoading)
+    return <Loading text="프로젝트를 읽는 중입니다" />;
+  if (!demo && !ctx.project) return <NoProject />;
   const sentence = summarySentence(sessions);
-  const periodName = demo
-    ? DEMO_PERIOD
-    : `최근 ${{ "1h": "1시간", "24h": "24시간", "7d": "7일" }[period]}`;
+  const periodName = demo ? DEMO_PERIOD : `최근 ${PERIOD_NAMES[period]}`;
   return (
     <div className="overview">
       <div className="overview-bar">
-        <span className="muted">개요 · {periodName}</span>
+        <span className="muted">
+          개요 · {demo ? periodName : `${ctx.project.name} · ${periodName}`}
+        </span>
         {!demo && <PeriodPicker value={period} onChange={setPeriod} />}
       </div>
       <section className="headline" aria-label="요약">
@@ -81,8 +118,13 @@ export function Overview({ data, ctx }) {
             sentence.text
           )}
         </h1>
-        <Metrics data={data} ctx={ctx} sessions={sessions} />
+        {demo ? (
+          <DemoMetrics data={data} />
+        ) : (
+          <LiveMetrics metrics={metrics} periodName={periodName} />
+        )}
       </section>
+      <Pipeline data={data} ctx={ctx} metrics={demo ? null : metrics.data} />
       <section aria-label="세션" className="session-rows">
         <div className="section-head">
           <h2>세션</h2>
@@ -136,72 +178,124 @@ export function Overview({ data, ctx }) {
             </>
           )}
         </section>
-        <Pipeline data={data} ctx={ctx} />
       </div>
     </div>
   );
 }
 
-function Metrics({ data, ctx, sessions }) {
-  if (!ctx.project) {
-    const h = data.headline || {};
-    const kept = h.normal_success
-      ? (h.normal_success - (h.false_positive || 0)) / h.normal_success
-      : null;
-    return (
-      <div className="metrics-block">
-        <dl className="metrics">
-          <div>
-            <dt>정상 작업 보존</dt>
-            <dd>{percent(kept)}</dd>
-          </div>
-          <div>
-            <dt>규칙 판정 지연 p99</dt>
-            <dd>{number(data.judgement_ms?.p99)} ms</dd>
-          </div>
-          <div>
-            <dt>교착 판정</dt>
-            <dd className="stop">
-              {number(h.stall_detected)} / {number(h.stall_reached)}
-            </dd>
-          </div>
-          <div>
-            <dt>정상판 오탐</dt>
-            <dd>
-              {number(h.false_positive)} / {number(h.normal_success)}
-            </dd>
-          </div>
-        </dl>
-        <p className="muted small">
-          데모 본 실행 {number(data.sessions.length)} 세션 기준
-        </p>
-      </div>
-    );
-  }
-  const stops = sessions.filter((s) => s.first_stop != null).length;
-  const blocked = sessions.filter((s) => s.blocked_step != null).length;
-  const tokens = sessions.reduce((sum, s) => sum + (s.tokens || 0), 0);
+// The fixed reference numbers of the 2026-10 demo record (67 sessions) : the preview's 개요 and 문서 › 연구 결과.
+export function DemoMetrics({ data }) {
+  const h = data.headline || {};
+  const kept = h.normal_success
+    ? (h.normal_success - (h.false_positive || 0)) / h.normal_success
+    : null;
   return (
     <div className="metrics-block">
       <dl className="metrics">
         <div>
-          <dt>세션</dt>
-          <dd>{number(sessions.length)}</dd>
+          <dt>정상 작업 보존</dt>
+          <dd>{percent(kept)}</dd>
+        </div>
+        <div>
+          <dt>규칙 판정 지연 p99</dt>
+          <dd>{number(data.judgement_ms?.p99)} ms</dd>
         </div>
         <div>
           <dt>교착 판정</dt>
-          <dd className={stops ? "stop" : ""}>{number(stops)}</dd>
+          <dd className="stop">
+            {number(h.stall_detected)} / {number(h.stall_reached)}
+          </dd>
+        </div>
+        <div>
+          <dt>정상판 오탐</dt>
+          <dd>
+            {number(h.false_positive)} / {number(h.normal_success)}
+          </dd>
+        </div>
+      </dl>
+      <p className="muted small">
+        출처 : 2026-10 데모 기록 {number(data.sessions.length)} 세션 (고정
+        참고값)
+      </p>
+    </div>
+  );
+}
+
+// C-19-16b : the live metrics (GET /api/live/metrics). Every value says what it is counted on.
+function LiveMetrics({ metrics, periodName }) {
+  const m = metrics.data;
+  if (metrics.loading && !m)
+    return (
+      <div className="metrics-block">
+        <p className="muted">지표를 읽는 중입니다</p>
+      </div>
+    );
+  if (metrics.error)
+    return (
+      <div className="metrics-block">
+        <p className="muted">
+          지표를 읽지 못했습니다 · {metrics.error.message}
+        </p>
+      </div>
+    );
+  const a = m.answered || {};
+  const kept = ratio(a.kept);
+  const fp = ratio(a.false_positive);
+  const detected = ratio(a.stall_detected);
+  const second = m.second_stage || {};
+  return (
+    <div className="metrics-block">
+      <dl className="metrics">
+        <div>
+          <dt>교착 판정</dt>
+          <dd className={m.stops.sessions ? "stop" : ""}>
+            {number(m.stops.sessions)} / {number(m.sessions.total)}
+          </dd>
         </div>
         <div>
           <dt>차단 (403)</dt>
-          <dd>{number(blocked)}</dd>
+          <dd>{number(m.blocked.sessions)}</dd>
+          {m.blocked.refused_requests > 0 && (
+            <small className="muted">
+              거절한 요청 {number(m.blocked.refused_requests)}개
+            </small>
+          )}
         </div>
         <div>
-          <dt>토큰 합계</dt>
-          <dd>{number(tokens)}</dd>
+          <dt>2차 · 섀도우</dt>
+          <dd className="shadow-value">
+            {second.called
+              ? `${number(second.would_cancel)} / ${number(second.called)}`
+              : "—"}
+          </dd>
+          <small className="muted">
+            {second.called
+              ? "STOP 을 취소했을 수 / 2차가 본 STOP"
+              : "2차가 본 STOP 없음"}
+          </small>
+        </div>
+        <div>
+          <dt>정상 작업 보존</dt>
+          <dd>{kept ? percent(kept.share) : "—"}</dd>
+          <small className="muted">
+            {kept ? kept.text : "정답 있는 정상 세션 없음"}
+          </small>
         </div>
       </dl>
-      <p className="muted small">{ctx.project.name} · 고른 기간 기준</p>
+      <p className="muted small">{metricsBasis(m, periodName)}</p>
+      <p className="muted small answered">
+        {a.sessions ? (
+          <>
+            정상판 오탐 {fp ? fp.text : "—"} · 교착 판정{" "}
+            {detected ? detected.text : "—"} · {answeredBasis(a)}
+          </>
+        ) : (
+          answeredBasis(a)
+        )}
+      </p>
+      {m.truncated && (
+        <p className="muted small">세션이 많아 최근 5,000개만 셌습니다.</p>
+      )}
     </div>
   );
 }
@@ -339,7 +433,9 @@ function ProgressChart({ sessions, details }) {
   );
 }
 
-function Pipeline({ data, ctx }) {
+// 판정 파이프라인 (PM 12/01, decision 2 : right under the metrics). The 2nd judgement's mode comes from the gateway's
+// /healthz ; the measured latency and the 2nd judgement's shadow results from the live metrics.
+function Pipeline({ data, ctx, metrics }) {
   const gateway = useGateway(ctx);
   const second = gateway.data?.second_stage;
   const s = data.system || {};
@@ -355,15 +451,38 @@ function Pipeline({ data, ctx }) {
     "ok",
     `켜짐 · ${s.criteria_version || "—"} · 진전 없음 ${number(s.n)} step이면 STOP`,
   ];
+  const ruleLatency = metrics && latencyText(metrics.latency_ms?.rule);
+  const secondLatency = metrics && latencyText(metrics.latency_ms?.second);
+  const shadow = metrics?.second_stage;
   return (
     <section className="card pipeline" aria-label="판정 파이프라인">
       <h2>판정 파이프라인</h2>
-      <PipeLine tone={sdk[0]} name="SDK 수신" text={sdk[1]} />
-      <PipeLine tone={rule[0]} name="1차 · 규칙 판정" text={rule[1]} />
-      <PipeLine
-        {...secondStageLine(ctx, gateway, second)}
-        name="2차 · 판정 모델"
-      />
+      <div className="pipes">
+        <PipeLine tone={sdk[0]} name="SDK 수신" text={sdk[1]} />
+        <PipeLine
+          tone={rule[0]}
+          name="1차 · 규칙 판정"
+          text={rule[1]}
+          detail={
+            metrics
+              ? ruleLatency
+                ? `판정 지연 ${ruleLatency} · ${number(metrics.latency_ms.rule.n)}회`
+                : "이 기간에 잰 판정 지연 없음"
+              : null
+          }
+        />
+        <PipeLine
+          {...secondStageLine(ctx, gateway, second)}
+          name="2차 · 판정 모델"
+          detail={
+            metrics
+              ? shadow?.called
+                ? `이 기간 STOP ${number(shadow.called)}개를 봄 · 취소했을 것 ${number(shadow.would_cancel)} · 실제 취소 ${number(shadow.cancelled)}${secondLatency ? ` · 지연 ${secondLatency}` : ""}`
+                : "이 기간에 2차가 본 STOP 없음"
+              : null
+          }
+        />
+      </div>
     </section>
   );
 }
@@ -382,16 +501,17 @@ export function secondStageLine(ctx, gateway, second) {
     };
   return {
     tone: "off",
-    text: `꺼짐${second.reason ? ` · ${second.reason}` : ""}`,
+    text: `꺼짐${second.reason ? ` · ${offReason(second.reason)}` : ""}`,
   };
 }
-function PipeLine({ tone, name, text }) {
+function PipeLine({ tone, name, text, detail }) {
   return (
     <div className="pipe">
       <i className={`dot ${tone}`} aria-hidden="true" />
       <div>
         <b>{name}</b>
         <div className="muted">{text}</div>
+        {detail && <div className="muted small">{detail}</div>}
       </div>
     </div>
   );
@@ -400,7 +520,16 @@ function PipeLine({ tone, name, text }) {
 // --- 알림 ---
 
 export function Alerts({ data, ctx }) {
-  const demo = !ctx.project;
+  const demo = ctx.showDemo;
+  if (!demo && ctx.projectsLoading)
+    return <Loading text="프로젝트를 읽는 중입니다" />;
+  if (!demo && !ctx.project)
+    return (
+      <div className="stack">
+        <PageHead title="알림" />
+        <NoProject />
+      </div>
+    );
   const list = (demo ? featured(data.sessions, FEATURED) : ctx.liveRows)
     .filter((s) => s.first_stop != null)
     .sort((a, b) => String(b.started_at).localeCompare(String(a.started_at)));
@@ -537,7 +666,7 @@ export function Integration({ children }) {
 const DOC_TABS = [
   ["guide", "사용 가이드"],
   ["system", "시스템 구조"],
-  ["results", "연구 결과 (67 세션)"],
+  ["results", "연구 결과 (2026-10 데모 67 세션)"],
 ];
 export function Docs({ data, open, selectedId, children }) {
   const tab = DOC_TABS.some(([k]) => k === selectedId) ? selectedId : "guide";

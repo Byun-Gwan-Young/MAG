@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { request } from "./api.js";
-import { fromApi } from "./model.js";
+import { fromApi, pickProject } from "./model.js";
 import { ErrorBox, Loading, useResource } from "./components.jsx";
 import {
   Compare,
@@ -26,7 +26,14 @@ import {
   Statistics,
   SystemPage,
 } from "./pages.jsx";
-import { Overview, Alerts, Policy, Integration, Docs } from "./screens.jsx";
+import {
+  Overview,
+  Alerts,
+  Policy,
+  Integration,
+  Docs,
+  DemoMetrics,
+} from "./screens.jsx";
 import { PageHead, Sessions, Records, Trace } from "./sessions.jsx";
 import Login from "./Login.jsx";
 import logo from "./assets/logo.svg";
@@ -84,11 +91,14 @@ export function go(page, id) {
   location.hash = id ? `${page}/${encodeURIComponent(id)}` : page;
 }
 
+// C-19-16b (PM 12/01, decision 1) : signed in, the screens show a project's live sessions ; the remembered choice is
+// a project id ("p<id>"), and without one the newest project is picked (model.pickProject). The demo records are
+// the preview's and "문서 › 연구 결과".
 function savedView() {
   try {
-    return localStorage.getItem(VIEW_KEY) || DEMO;
+    return localStorage.getItem(VIEW_KEY);
   } catch {
-    return DEMO;
+    return null;
   }
 }
 
@@ -196,11 +206,10 @@ function Shell({
     [preview, revision],
   );
   const projectList = Array.isArray(projects.data) ? projects.data : [];
-  const project =
-    view === DEMO ? null : projectList.find((p) => `p${p.id}` === view) || null;
-  // A remembered project that is gone (deleted, or another account) falls back to the demo records.
-  const source = project ? `p${project.id}` : DEMO;
   const liveRows = live.data?.sessions || [];
+  // Signed in : the remembered project, else the one with the newest session, else the first ; none = empty state.
+  const project = preview ? null : pickProject(projectList, liveRows, view);
+  const source = project ? `p${project.id}` : DEMO;
   const day = Date.now() - 86400e3;
   const stopsToday = liveRows.filter(
     (s) => s.first_stop != null && Date.parse(s.started_at) >= day,
@@ -214,6 +223,9 @@ function Shell({
     preview,
     user,
     demo,
+    // C-19-16b : only the preview shows the demo records on 개요 · 세션 · 알림.
+    showDemo: preview,
+    projectsLoading: !preview && (projects.loading || live.loading),
     project,
     projects: projectList,
     live,
@@ -227,7 +239,11 @@ function Shell({
     revision,
   };
   const title = titles[current.page];
-  const where = project ? project.name : "캡스톤 데모";
+  const where = project
+    ? project.name
+    : preview
+      ? "캡스톤 데모"
+      : "프로젝트 없음";
   return (
     <div className="app">
       <a href="#main-content" className="skip-link">
@@ -405,16 +421,20 @@ function Switcher({ preview, where, source, projects, setView }) {
       </button>
       {open && (
         <div className="switcher-menu" role="menu">
-          <div className="menu-label">데모 기록</div>
-          <button
-            type="button"
-            role="menuitemradio"
-            aria-checked={source === DEMO}
-            onClick={() => pick(DEMO)}
-          >
-            캡스톤 데모
-            <small>본 실행 10/06 ~ 10/07</small>
-          </button>
+          {preview && (
+            <>
+              <div className="menu-label">데모 기록</div>
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={source === DEMO}
+                onClick={() => pick(DEMO)}
+              >
+                캡스톤 데모
+                <small>본 실행 10/06 ~ 10/07</small>
+              </button>
+            </>
+          )}
           <div className="menu-label">내 프로젝트</div>
           {preview ? (
             <p className="menu-note">
@@ -437,13 +457,22 @@ function Switcher({ preview, where, source, projects, setView }) {
             <p className="menu-note">아직 프로젝트가 없습니다.</p>
           )}
           {!preview && (
-            <a
-              href="#projects"
-              className="menu-link"
-              onClick={() => setOpen(false)}
-            >
-              프로젝트 관리
-            </a>
+            <>
+              <a
+                href="#projects"
+                className="menu-link"
+                onClick={() => setOpen(false)}
+              >
+                프로젝트 관리
+              </a>
+              <a
+                href="#docs/results"
+                className="menu-link"
+                onClick={() => setOpen(false)}
+              >
+                2026-10 데모 기록 (연구 결과)
+              </a>
+            </>
           )}
         </div>
       )}
@@ -502,7 +531,7 @@ function Page({ current, ctx, refreshAuth }) {
     return (
       <>
         {head}
-        <Projects user={user} preview={preview} />
+        <Projects user={user} preview={preview} onChanged={ctx.refresh} />
       </>
     );
   if (current.page === "keys")
@@ -555,7 +584,25 @@ function Page({ current, ctx, refreshAuth }) {
         <Docs {...props}>
           {{
             system: <SystemPage data={data} part="flow" />,
-            results: <Statistics data={data} />,
+            // C-19-16b (DM-130 ①) : the demo record's fixed numbers live here, with their source.
+            results: (
+              <>
+                <section className="panel reference-metrics">
+                  <div className="panel-head">
+                    <div>
+                      <h2>2026-10 데모 기록 67 세션 · 고정 참고값</h2>
+                      <p>
+                        10/06 ~ 10/07 본 실행 기록에서 잰 값입니다. 서비스가
+                        돌아도 바뀌지 않습니다. 지금 쌓이는 값은 개요에
+                        있습니다.
+                      </p>
+                    </div>
+                  </div>
+                  <DemoMetrics data={data} />
+                </section>
+                <Statistics data={data} />
+              </>
+            ),
           }}
         </Docs>
       );

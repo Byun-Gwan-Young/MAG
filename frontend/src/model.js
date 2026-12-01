@@ -244,3 +244,61 @@ export function downloadable(session, rows) {
     steps: rows.map(({ said: _s, ...r }) => r),
   };
 }
+
+// --- C-19-16b (DM-130) : live metrics (GET /api/live/metrics) ---
+
+// Which project a signed-in user sees first (PM 12/01, decision 1) : the remembered one if it is still theirs, else
+// the project with the newest session, else the first project, else none (the screen shows the empty state).
+export function pickProject(projects = [], liveRows = [], saved = null) {
+  const mine = (id) => projects.find((p) => p.id === id) || null;
+  const remembered =
+    typeof saved === "string" && /^p\d+$/.test(saved)
+      ? mine(Number(saved.slice(1)))
+      : null;
+  if (remembered) return remembered;
+  const newest = [...liveRows]
+    .filter((s) => mine(s.project_id))
+    .sort((a, b) =>
+      String(b.started_at).localeCompare(String(a.started_at)),
+    )[0];
+  return (newest && mine(newest.project_id)) || projects[0] || null;
+}
+
+// "1 / 2" with the percentage, or null when nothing is counted yet (the screen then says why, never 0 %).
+export function ratio(r) {
+  if (!r || !r.den) return null;
+  return { text: `${number(r.num)} / ${number(r.den)}`, share: r.num / r.den };
+}
+
+// "p50 0.21 · p99 0.47 ms" from {n, p50, p99} ; null when nothing was measured.
+export function latencyText(spread) {
+  if (!spread || !spread.n) return null;
+  return `p50 ${number(spread.p50)} · p99 ${number(spread.p99)} ms`;
+}
+
+const OFF_REASONS = {
+  mode_off: "서버 설정이 꺼짐",
+  unknown_mode: "서버 설정 값을 알 수 없음",
+  model_missing: "모델 파일이 서버에 없음",
+  sha256_mismatch: "모델 파일이 확인값과 다름",
+  config_incomplete: "모델 설정이 비어 있음",
+  config_unreadable: "모델 설정을 읽지 못함",
+  load_failed: "모델을 불러오지 못함",
+};
+export const offReason = (reason) =>
+  reason ? OFF_REASONS[reason] || reason : null;
+
+// The basis line under the live metrics : the period, the session count and (when any) the running ones.
+export function metricsBasis(m, periodName) {
+  if (!m) return "";
+  const s = m.sessions || {};
+  return `${periodName} · 세션 ${number(s.total)}개 기준${s.running ? ` (진행 중 ${number(s.running)}개 포함)` : ""}`;
+}
+
+// The answered-sessions line (DM-130 ③) : how many sessions with a known answer the three ratios count, and how
+// many answered sessions are still running without a STOP (left out, PM 12/01 decision 4).
+export function answeredBasis(a) {
+  if (!a || !a.sessions) return "아직 정답 있는 세션 없음";
+  const pending = a.pending ? ` · 진행 중 ${number(a.pending)}개 제외` : "";
+  return `정답 있는 세션 ${number(a.settled)}개 기준${pending}`;
+}
