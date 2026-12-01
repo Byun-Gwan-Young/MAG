@@ -10,7 +10,8 @@
 --  │           ├─ observations
 --  │           ├─ judgements
 --  │           ├─ llm_calls
---  │           └─ utterances (C-19-9b, 켠 프로젝트만 · 7 일)
+--  │           ├─ utterances (C-19-9b, 켠 프로젝트만 · 7 일)
+--  │           └─ session_labels (C-19-16b, 사용자가 표시한 정답 하나)
 --  └─ auth_events
 -- allowed_emails (로그인 allow-list)
 --
@@ -24,8 +25,9 @@
 -- MAINTAINER / AI CONTRACT:
 -- - 이 파일이 통합 Storage 스키마의 canonical source다. service 쪽 legacy
 --   schema/writer를 다시 별도 진실원천으로 만들지 않는다.
--- - 현재 구조는 11개 테이블이며 별도 steps 테이블을 추가하지 않는다.
+-- - 현재 구조는 12개 테이블이며 별도 steps 테이블을 추가하지 않는다.
 --   (11 번째 utterances 는 C-19-9b 프로젝트별 발화 기록 — 기본 꺼짐, 7 일 보관)
+--   (12 번째 session_labels 는 C-19-16b 세션 정답 표시 — 값 하나 · 누가 · 언제)
 -- - canonical demo는 read_only이고 raw/live writer의 대상이 아니다.
 -- - model/user 원문, reasoning 본문, request/response body, Provider key,
 --   Guardrail raw key, DB password를 새 컬럼/JSON에 저장하지 않는다.
@@ -447,6 +449,31 @@ CREATE INDEX IF NOT EXISTS idx_utterances_expires_at
 -- ---------------------------------------------------------
 ALTER TABLE projects
     ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ;
+
+-- ---------------------------------------------------------
+-- 10. session_labels (C-19-16b, DM-130 ③ : 정답 있는 세션)
+-- 사용자가 세션 상세에서 표시한 그 세션의 정답 (정상 normal / 교착 stall) 하나.
+-- 보존율 · 오탐 · 교착 판정 지표는 정답 있는 세션에서만 센다. 시나리오 키
+-- (DEMO-<과제>-normal|stall-v<번호>) 로 정답이 정해진 세션에는 쓰지 않는다
+-- (storage.live.set_session_label 이 거부). 값 하나 · 누가 · 언제만 (문장 없음).
+-- 세션이 지워지면 함께 지워진다 (ON DELETE CASCADE, utterances 와 같은 방식).
+-- ---------------------------------------------------------
+CREATE TABLE IF NOT EXISTS session_labels (
+    session_id VARCHAR(200) PRIMARY KEY,
+    expected VARCHAR(10) NOT NULL
+        CONSTRAINT chk_session_labels_expected
+        CHECK (expected IN ('normal', 'stall')),
+    marked_by BIGINT,
+    marked_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    FOREIGN KEY (session_id)
+        REFERENCES sessions(id)
+        ON DELETE CASCADE,
+
+    FOREIGN KEY (marked_by)
+        REFERENCES users(id)
+        ON DELETE SET NULL
+);
 
 -- ---------------------------------------------------------
 -- 기존 DB에 대한 데이터 삭제/강제 마이그레이션은 이 파일에서 하지 않는다.

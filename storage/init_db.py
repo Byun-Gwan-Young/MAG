@@ -23,6 +23,7 @@ TABLES = {
     "llm_calls",
     "observations",
     "judgements",
+    "session_labels",  # C-19-16b
 }
 
 
