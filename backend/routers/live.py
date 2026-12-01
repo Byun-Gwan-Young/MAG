@@ -2,6 +2,8 @@
 
 GET /api/live/sessions        the newest sessions of the user's own projects (all of them, newest first)
 GET /api/live/sessions/{id}   one of them with its judged steps, in the React session viewer's shape
+GET /api/live/metrics         C-19-16b : one project's live metrics for a period (service/live_metrics.py)
+PUT /api/live/sessions/{id}/label   C-19-16b : the user's answer for a session (normal · stall · null), CSRF checked
 
 The same paths and shapes as the Mac live monitor (tools/demo_live.py, C-19-4), so the React LivePage needs no new
 code path ; only the data source differs (the DB rows the service gateway writes through storage.live).
@@ -14,13 +16,16 @@ C-19-9b (DM-120) : step rows also carry this step's and the running token count,
 and, in the one-session view of a project whose owner turned the utterance log on, the stored response excerpts
 ("said" : at most 1,000 characters each, 7 days, never reasoning or request text). A demo project shows none.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+import secrets
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from fastapi.responses import JSONResponse
 from psycopg import Error as DatabaseError
+from pydantic import BaseModel, Field
 
-from service import basis
+from service import basis, live_metrics
 from storage import accounts, live
 from storage.safety import forbidden_fields, secret_hits
 
@@ -88,6 +93,11 @@ def _calls(session_id):
         return live.get_session_llm_calls(session_id)
     except LookupError:
         return []
+
+
+def _facts(session_ids):
+    """C-19-16b : scenario key, answer (scenario or the user's label) and the 403 refusals per session (storage)."""
+    return live.get_session_facts(list(session_ids)) if session_ids else {}
 
 
 def _utterances(project, session_id):
@@ -162,7 +172,7 @@ def _step_row(observation, judgement):
             "tok": None, "cum": None, "cumc": None}
 
 
-def _view(project, row, progress, now, calls=(), utterances=()):
+def _view(project, row, progress, now, calls=(), utterances=(), facts=None):
     """One session in the shape of tools/demo_live.session_view (the screen's session plus live fields)."""
     judgements = {j["step"]: j for j in (progress or {}).get("judgements") or []}
     observations = {o["step"]: o for o in (progress or {}).get("observations") or []}
@@ -176,7 +186,12 @@ def _view(project, row, progress, now, calls=(), utterances=()):
     # (the proxy refuses every request after the STOP) : that step is the 403 cell.
     blocked = (first["n"] + 1 if first is not None and row["guardrail_mode"] == "block"
                and reason == "guardrail_stop" else None)
-    if blocked is not None:
+    # C-19-16b : the gateway records every refused request (llm_calls.status_code 403) ; when there is one, its step
+    # is the 403 cell, also for a session that was never ended.
+    facts = facts or {}
+    if facts.get("first_refused_step") is not None:
+        blocked = facts["first_refused_step"]
+    if blocked is not None and blocked not in steps:
         rows.append({"n": blocked, "agent": None, "role": None, "state": None, "label": "차단 (403)", "stop": None,
                      "blocked": True, "status": "blocked", "fail": [], "tests": None, "report": None, "claim": None,
                      "tools": 0, "tool_errors": 0, "changed": 0, "paths": [], "tok": None, "cum": None, "cumc": None})
@@ -210,6 +225,9 @@ def _view(project, row, progress, now, calls=(), utterances=()):
         "first_stop": first["n"] if first else None, "template": first["stop"]["t"] if first else None,
         "stop_text": first["stop"]["text"] if first else None, "stop_steps": stops, "blocked_step": blocked,
         "if_stopped": None, "started_at": _iso(row.get("started_at")), "account": None, "plan": None,
+        # C-19-16b : what the session should do, when known (scenario key or the user's label), and the 403 count.
+        "scenario_key": facts.get("scenario_key"), "expected": facts.get("expected"),
+        "expected_by": facts.get("expected_by"), "refused_requests": facts.get("refused_requests") or 0,
         "replay": False, "model": row["model"], "step_rows": rows,
         "utterance_log": project.get("utterance_log") is True,
         "live": {"status": "ended" if ended else "running", "lane": None, "lanes": None, "repeat": None,
@@ -221,7 +239,8 @@ def _view(project, row, progress, now, calls=(), utterances=()):
 
 LIST_KEYS = ("id", "short", "session_key", "scenario", "name", "task", "task_name", "variant", "type", "project_id",
              "provider", "mode", "class", "termination", "steps", "max_steps", "tokens", "first_stop", "template",
-             "stop_text", "blocked_step", "account", "plan", "started_at", "model")
+             "stop_text", "blocked_step", "account", "plan", "started_at", "model",
+             "scenario_key", "expected", "expected_by", "refused_requests")
 
 
 @router.get("/sessions")
@@ -235,7 +254,9 @@ def sessions(limit: int = Query(LIST_LIMIT, ge=1, le=50), user=Depends(get_curre
                 for row in fetch_sessions(conn, project["id"], limit, 0, user["id"])["items"]:
                     found.append((project, row))
         found.sort(key=lambda pr: (pr[1]["started_at"], pr[1]["id"]), reverse=True)
-        views = [_view(project, row, _progress(row["id"]), now, _calls(row["id"])) for project, row in found[:limit]]
+        facts = _facts([row["id"] for _, row in found[:limit]])
+        views = [_view(project, row, _progress(row["id"]), now, _calls(row["id"]), facts=facts.get(row["id"]))
+                 for project, row in found[:limit]]
     except DatabaseError:
         raise HTTPException(503, "Database unavailable") from None
     items = [{**{k: v[k] for k in LIST_KEYS}, "live": {k: v["live"][k] for k in ("status", "updated_at",
@@ -256,9 +277,53 @@ def session(session_id: str = Path(..., min_length=1, max_length=200), user=Depe
         progress = _progress(session_id)
         calls = _calls(session_id)
         utterances = _utterances(match[0], session_id) if progress is not None else []
+        facts = _facts([session_id]).get(session_id)
     except DatabaseError:
         raise HTTPException(503, "Database unavailable") from None
     if progress is None:
         raise HTTPException(404, "Session not found")
     now = _now()
-    return _guarded({"version": LIVE_VERSION, "now": _iso(now), "session": _view(*match, progress, now, calls, utterances)})
+    return _guarded({"version": LIVE_VERSION, "now": _iso(now), "session": _view(*match, progress, now, calls, utterances, facts)})
+
+
+@router.get("/metrics")
+def metrics(project_id: int = Query(..., ge=1), period: Literal["1h", "24h", "7d"] = Query("24h"),
+            user=Depends(get_current_user)):
+    """C-19-16b (DM-130 ②③) : the project's live metrics for the period. Someone else's or the demo project : 404."""
+    if not any(p["id"] == project_id for p in _projects(user)):
+        raise HTTPException(404, "Project not found")
+    now = _now()
+    try:
+        rows = live.get_project_metric_rows(project_id, now - timedelta(seconds=live_metrics.PERIODS[period]))
+    except DatabaseError:
+        raise HTTPException(503, "Database unavailable") from None
+    return _guarded(live_metrics.summarize(rows, project_id=project_id, period=period, now=now))
+
+
+class LabelRequest(BaseModel):
+    expected: Optional[Literal["normal", "stall"]] = None
+    csrf_token: str = Field(min_length=1, max_length=256)
+
+
+@router.put("/sessions/{session_id}/label")
+def label(payload: LabelRequest, session_id: str = Path(..., min_length=1, max_length=200),
+          user=Depends(get_current_user)):
+    """C-19-16b (DM-130 ③) : the user's answer for one of their sessions. One value, who and when ; null removes it.
+    A session whose scenario key decides the answer is 409 (PM 12/01, decision 3)."""
+    if not secrets.compare_digest(user["csrf_token"].encode(), payload.csrf_token.encode()):
+        raise HTTPException(403, "Invalid CSRF token")
+    projects = _projects(user)
+    try:
+        with db_connection() as conn:
+            match = next((p for p in projects
+                          if fetch_session_detail(conn, p["id"], session_id, user["id"]) is not None), None)
+        if match is None:
+            raise HTTPException(404, "Session not found")
+        result = live.set_session_label(session_id, payload.expected, user["id"])
+    except LookupError:
+        raise HTTPException(404, "Session not found") from None
+    except ValueError:
+        raise HTTPException(409, "The scenario key decides this session's answer") from None
+    except DatabaseError:
+        raise HTTPException(503, "Database unavailable") from None
+    return _guarded({"version": LIVE_VERSION, "session_id": session_id, **result})

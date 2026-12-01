@@ -276,6 +276,7 @@ class DeletedProjectMonitorTests(unittest.TestCase):
             self.enterContext(mock.patch.object(live_router, name, value))
         self.enterContext(mock.patch.object(live_router.live, "get_session_progress", progress))
         self.enterContext(mock.patch.object(live_router.live, "get_session_llm_calls", calls))
+        self.enterContext(mock.patch.object(live_router.live, "get_session_facts", lambda ids: {}))  # C-19-16b
         self.enterContext(mock.patch.object(live_router.live, "list_session_utterances", lambda sid: []))
         self.enterContext(mock.patch.object(live_router.live, "purge_expired_utterances", lambda: 0))
         self.api.client.app.include_router(live_router.router)

@@ -95,6 +95,10 @@ class LiveApiTests(unittest.TestCase):
         calls = patch.object(live_router.live, 'get_session_llm_calls', llm_calls)
         calls.start()
         self.addCleanup(calls.stop)
+        # C-19-16b : no scenario key, label or 403 row for these sessions (the 403 cell comes from the end reason).
+        facts = patch.object(live_router.live, 'get_session_facts', lambda ids: {})
+        facts.start()
+        self.addCleanup(facts.stop)
         state = patch('backend.auth.service.fetch_account_state', return_value={
             'account_status': 'active', 'can_restore': None, 'deletion_requested_at': None, 'deletion_due_at': None})
         state.start()
