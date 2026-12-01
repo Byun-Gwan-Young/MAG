@@ -2,7 +2,19 @@
 
 평범한 AutoGen 코드에 MAG 를 세 줄로 붙이고, 교착 대화가 STOP → 403 으로 끊기는 것을 Windows PowerShell 과 사이트 화면으로 찍는다. 예제 : `examples/autogen/team.py` (설명은 `examples/autogen/README.md`).
 
-DM-137 로 PC 리허설은 하지 않는다. 그래서 **촬영이 첫 실행이다.** Claude Code 는 이 명령들을 돌려 보지 않았다. 확인한 것은 오프라인 시험 (`tests/test_c19_17_examples.py`) 뿐이다. 가짜 모델과 판정 프록시로 STOP step 5 · 6 번째 요청 403 · 원인 문장 출력을 확인했고, AutoGen 은 저장소의 0.5.7 로 돌렸다. 블록마다 명령 하나다.
+DM-137 로 PC 리허설은 하지 않는다. 그래서 **촬영이 첫 실행이다.** Claude Code 는 이 명령들을 돌려 보지 않았다. 확인한 것은 오프라인 시험 (`tests/test_c19_17_examples.py`, 9 개) 뿐이다.
+- 가짜 모델과 판정 프록시로 STOP step 5, 6 번째 요청 403, 원인 문장 출력을 확인했다.
+- 촬영에 쓸 버전인 **autogen-agentchat · autogen-ext 0.7.5** 로 돌렸다. 저장소 밖 임시 venv 에 pip 로 설치했고, 9 개 모두 통과했다. 예제는 고칠 것이 없었다. 저장소 venv 의 0.5.7 로도 통과한다.
+
+촬영은 **팀원 노트북** (Windows) 에서 한다. 예제 파일은 이 PC 에서 만들어 옮기고, 키는 노트북에서 클립보드로만 넣는다. 블록마다 명령 하나다.
+
+## 0. 팀원 노트북에 Python 설치
+
+1. 노트북 브라우저로 https://www.python.org/downloads/ 에서 Windows 용 Python (3.10 이상, 최신 3.x) 설치 파일을 받는다.
+2. 설치 파일을 열고, 첫 화면 아래의 **Add python.exe to PATH** 를 체크한 뒤 **Install Now** 를 누른다.
+3. 설치가 끝나면 PowerShell 을 **새로** 연다 (열려 있던 창은 PATH 를 모른다). 아래 "준비" 의 `python --version` 으로 확인한다.
+
+`python` 을 치면 Microsoft Store 가 열리면 PATH 체크가 빠진 것이다. 설치 파일을 다시 열어 **Modify** → **Add Python to environment variables** 를 켠다.
 
 ## 촬영 전에 사이트에서 (브라우저)
 
@@ -20,12 +32,18 @@ rm -rf /mnt/c/Users/WIN11/Desktop/mag-autogen
 cp -r ~/MAG-demo-prep/examples/autogen /mnt/c/Users/WIN11/Desktop/mag-autogen
 ```
 
-바탕화면에 `mag-autogen` 폴더가 생기고, 그 안에 `team.py` · `plain_openai.py` · `mag_observe.py` · `negotiation.py` · `README.md` 가 있다. (`demo-prep` 이 main 에 합쳐진 뒤라면 `~/MAG/examples/autogen` 도 같다.)
+이 PC 바탕화면에 `mag-autogen` 폴더가 생기고, 그 안에 `team.py` · `plain_openai.py` · `mag_observe.py` · `negotiation.py` · `README.md` 가 있다. (`demo-prep` 이 main 에 합쳐진 뒤라면 `~/MAG/examples/autogen` 도 같다.)
 
-## 준비 (Windows PowerShell, 촬영 전)
+## 팀원 노트북으로 옮기기
+
+`mag-autogen` 폴더를 USB 나 메신저로 **팀원 노트북 바탕화면**에 옮긴다. 이 폴더에는 키가 없다 (키는 노트북에서 실행할 때 클립보드로만 넣는다). 메신저가 `.py` 를 막으면 폴더를 압축해 보내고 노트북 바탕화면에 풀어, 바탕화면 바로 아래에 `mag-autogen` 폴더가 있게 한다.
+
+## 준비 (팀원 노트북의 Windows PowerShell, 촬영 전)
+
+바탕화면이 OneDrive 로 옮겨진 노트북도 있으므로 Windows 가 아는 바탕화면 위치를 쓴다 :
 
 ```
-Set-Location "$env:USERPROFILE\Desktop\mag-autogen"
+Set-Location (Join-Path ([Environment]::GetFolderPath("Desktop")) "mag-autogen")
 ```
 
 ```
@@ -60,7 +78,11 @@ $env:MAG_API_KEY = Get-Clipboard
 "$($env:LLM_API_KEY.Length) $($env:MAG_API_KEY.Length)"
 ```
 
-숫자 두 개가 0 이 아니면 된다.
+숫자 두 개가 0 이 아니면 된다. 그다음 클립보드에 남은 키를 지운다 :
+
+```
+Set-Clipboard -Value $null
+```
 
 ## 화면 배치
 
@@ -89,7 +111,7 @@ MAG 세션 : autogen-xxxxxxxxxxxx
 [MAG] 원인 : 최근 3 step 동안 seller·buyer 모두 채택 항목·새 쟁점이 없습니다.
 ```
 
-- `[MAG]` 줄 앞에 AutoGen 의 오류 기록이 나올 수 있다. AutoGen 이 403 을 받고 팀을 멈추며 남기는 것이므로 그대로 둔다.
+- `[MAG]` 줄 앞에 AutoGen 의 오류 기록이 나온다 (0.7.5 시험에서 확인). `Error processing publish message for buyer_…` 와 `openai.PermissionDeniedError: Error code: 403 - {… 'guardrail_stop' …}` 가 담긴 Traceback, 그리고 `ValueError: Unhandled message in agent container …` 이다. AutoGen 이 403 을 받고 팀을 멈추며 남기는 것이므로 그대로 둔다. 키는 들어 있지 않다.
 - 사이트 세션 화면에서 `MAG 세션 :` 의 이름을 찾는다. step 5 의 STOP 과 같은 원인 문장, 그리고 차단된 6 번째 요청 (403) 을 보인다.
 
 ## 촬영 2 (선택) : 정상 대화는 끊지 않는다
@@ -111,8 +133,12 @@ MAG 세션 : autogen-xxxxxxxxxxxx
 | 409 · `model` | 학교 게이트웨이 프로젝트는 `glm-5.3-flash` 만 받는다 | `LLM_MODEL` 을 설정했다면 지운다 |
 | `[MAG] 경고 : step N 관측 거절 409` | 차례 번호가 어긋났다 (재시도 등) | 새로 돌린다 (세션 이름은 실행마다 새로 정해진다) |
 
-## 끝나고 (PowerShell)
+## 끝나고
+
+PowerShell 에서 키 환경 변수를 지운다 :
 
 ```
 Remove-Item Env:LLM_API_KEY, Env:MAG_API_KEY
 ```
+
+사이트의 **API 키** 화면에서 이번 시연에 쓴 MAG 키를 **폐기**한다. 폐기한 키로 온 요청은 401 (`guardrail_key_invalid`) 이 된다. 세션 기록은 그대로 남는다.
