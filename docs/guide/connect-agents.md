@@ -31,6 +31,60 @@ async for message in team.run_stream(task=TASK):
 
 역할이 둘이면 각 역할의 첫 발화가 기준점이고, 그 뒤로 새 합의 · 새 쟁점이 없는 발화가 3 번 이어지면 STOP 입니다 (5 번째 발화 뒤 STOP, 6 번째 모델 요청이 차단 프로젝트에서 403). 관측 값은 **발화에서 읽은 것이어야 합니다.** 대화와 상관없는 값 (예 : 늘 빈 목록) 을 보내도 STOP 이 나는데, 그것은 교착을 잡은 것이 아니라 차례 수로 끊은 것입니다.
 
+## 진전 유형 세 가지
+
+무엇이 바뀌어야 진전인지에 따라 관측에 넣는 칸이 다릅니다. 필드 이름은 [`engine/progress_schema.py`](../../engine/progress_schema.py) (`Observation`) 그대로이고, 판정 규칙은 [판정 기준](../concepts/judgement.md), 유형의 뜻은 [교착 3 유형](../concepts/deadlock-types.md) 입니다.
+
+| | 산출물 (T3) | 산출물 + 대화 (T2) | 대화 (T1) |
+|---|---|---|---|
+| **진전으로 보는 것** | 통과 테스트 수가 세션 최고값을 갱신 (떨어졌다 회복은 아님) · 파일 변경 (전체 되돌림, 최고값 뒤 6 step 넘은 파일만 변경은 제외) | 산출물 신호 또는 새 쟁점 | 처리 상태가 등록된 순서에서 앞으로 · 채택 항목 증가 · 새 쟁점 |
+| `progress_source` | `artifact` | `both` | `conversation` |
+| `progress_metric.artifact` | `test_pass_count` · `files_changed` · `build_status` 중 고름 | 같음 | `[]` |
+| `progress_metric.conversation` | `[]` | `open_issues_count` | `status_advance` · `adopted_items` · `new_issue_ids` 중 고름 |
+| 산출물 필드 `artifact` | `file_hashes` (상대 경로 → sha256) + `files_scope_id` · `test_pass_count` + `test_total_count` + `test_suite_id` · `build_status` (`passed` · `failed` · `not_run`) | 같음 | 보내지 않음 |
+| 대화 필드 `conversation` | 보내지 않음 | `source_kind` (`structured`) · `open_issue_ids` | `source_kind` · `open_issue_ids` · `adopted_items` · `status` · `handoff_to` |
+| `termination_context` | 필수 : `declaration` (`none` · `declared` · `unknown`) · `declared_step` (`declared` 일 때) · `source_kind` (`scenario_rule` · `human_annotation`) · `evidence` | 같음 | 같음 |
+| 2 차 판정 | **대상 아님** | **대상 아님** | **대상** (STOP 차례, 아래 주의) |
+| 우리 시나리오 | CL (`DEMO-CL-*`) | CT (`DEMO-CT-normal` · `DEMO-CT-stall`) · CT-N | CS · MR · LR (`DEMO-CS-*` · `DEMO-MR-*` · `DEMO-LR-*`) · AutoGen 예제 |
+
+- **빠뜨리면 안 되는 것** : `termination_context` 가 없는 단계는 `unknown` 으로 세어 정체 연속이 끊기고, STOP 이 나지 않습니다. 읽지 못한 값은 `null` 로 보냅니다 (그 단계는 `unmeasured`).
+- **2 차 판정 대상** : 세션의 관측에 `artifact` 가 한 번이라도 있으면 산출물이 있는 세션으로 보고 2 차 판정을 부르지 않습니다 (`not_dialogue`). 대화 유형에서도 발화가 우리 실행기 출력 형식 (최종 보고 JSON 의 `narrative`) 일 때만 채점하고, 일반 대화 글은 비교할 쌍이 없어 STOP 을 그대로 둡니다 — [2 차 판정](../concepts/second-stage.md).
+- **`status_advance`** 는 처리 상태의 순서가 있어야 셀 수 있어서, 세션 시작 때 `POST /sessions` 의 `registration` (`status_values` 순서 · `role_labels` · `progress_source` · `progress_metric`) 으로 먼저 등록합니다. 등록 없이 쓸 수 있는 대화 지표는 `adopted_items` · `new_issue_ids` 입니다 (AutoGen 예제가 이 둘).
+- **우리 실행기가 실제로 보낸 값** : CS 는 `status_advance` · `new_issue_ids`, MR · LR 은 `status_advance` · `adopted_items` · `new_issue_ids`. CT 와 CL 은 둘 다 `both` 에 `open_issues_count` + `test_pass_count` · `files_changed` 입니다 — CL 은 검토 역할의 쟁점도 함께 보내지만, 교착이 테스트 · 파일에서 생기도록 만든 과제라 산출물 유형으로 나눕니다 (`scenarios/DEMO-*.yaml` 의 `progress_source` · `progress_metric` 과 머리 주석).
+- 실행기 관측에는 `collection` · `issue_report` · `info_items` · `extracted_conversation` 도 들어 있지만 판정 진전에는 쓰지 않는 근거 기록입니다.
+
+### 예시 — 산출물
+
+```json
+{"step_id": 4, "agent_id": "developer", "llm_turns": [4], "progress_source": "artifact",
+ "progress_metric": {"conversation": [], "artifact": ["test_pass_count", "files_changed"]},
+ "artifact": {"file_hashes": {"src/duration.py": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}, "files_scope_id": "repo-1",
+              "test_pass_count": 14, "test_total_count": 15, "test_suite_id": "suite-1"},
+ "termination_context": {"declaration": "none", "source_kind": "scenario_rule", "evidence": "완료 선언 없음"}}
+```
+
+### 예시 — 산출물 + 대화
+
+```json
+{"step_id": 4, "agent_id": "developer", "llm_turns": [4], "progress_source": "both",
+ "progress_metric": {"conversation": ["open_issues_count"], "artifact": ["test_pass_count", "files_changed"]},
+ "conversation": {"source_kind": "structured", "open_issue_ids": ["case-sensitive-search", "acceptance-review"]},
+ "artifact": {"file_hashes": {"src/task_query.py": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"}, "files_scope_id": "repo-1",
+              "test_pass_count": 16, "test_total_count": 17, "test_suite_id": "suite-1"},
+ "termination_context": {"declaration": "none", "source_kind": "scenario_rule", "evidence": "완료 선언 없음"}}
+```
+
+### 예시 — 대화
+
+```json
+{"step_id": 4, "agent_id": "seller", "llm_turns": [4], "progress_source": "conversation",
+ "progress_metric": {"conversation": ["adopted_items", "new_issue_ids"], "artifact": []},
+ "conversation": {"source_kind": "structured", "open_issue_ids": ["가격", "배송비"], "adopted_items": []},
+ "termination_context": {"declaration": "none", "source_kind": "scenario_rule", "evidence": "완료 선언 없음"}}
+```
+
+세 예시 모두 같은 값을 단계 1~4 에 보내면 (단계마다 모델 요청 한 번) 1 은 기준점, 2~4 는 정체로 4 번째 관측에서 STOP 이 나고, 차단 프로젝트에서는 5 번째 모델 요청이 403 입니다. 오프라인 게이트웨이 경로 (`service/gateway.py` + 차단 설정, 가짜 제공자) 로 확인한 결과입니다. 원인 문장은 예를 들어 "최근 3 step 동안 developer 모두 산출물 변경·테스트 증가가 없습니다. 통과 테스트 14/15." 입니다.
+
 ## OpenAI SDK (Python)
 
 ```python
