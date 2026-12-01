@@ -1,10 +1,11 @@
 # C-19-17 시연 영상 : Windows 에서 AutoGen 예제로 STOP 보이기
 
-평범한 AutoGen 코드에 MAG 를 세 줄로 붙이고, 교착 대화가 STOP → 403 으로 끊기는 것을 Windows PowerShell 과 사이트 화면으로 찍는다. 예제 : `examples/autogen/team.py` (설명은 `examples/autogen/README.md`).
+MAG 가 없는 평범한 AutoGen 코드 (`team_before.py`) 에 화면에서 조각 (`mag_snippet.txt`) 을 붙여 MAG 를 연결한다. 그러면 교착 대화가 STOP → 403 으로 끊긴다. 이 과정을 Windows PowerShell 과 사이트 화면으로 찍는다. 다 붙인 결과는 `examples/autogen/team.py` 와 같은 동작이다 (설명은 `examples/autogen/README.md`).
 
-DM-137 로 PC 리허설은 하지 않는다. 그래서 **촬영이 첫 실행이다.** Claude Code 는 이 명령들을 돌려 보지 않았다. 확인한 것은 오프라인 시험 (`tests/test_c19_17_examples.py`, 9 개) 뿐이다.
+DM-137 로 PC 리허설은 하지 않는다. 그래서 **촬영이 첫 실행이다.** Claude Code 는 이 명령들을 돌려 보지 않았다. 확인한 것은 오프라인 시험 (`tests/test_c19_17_examples.py`, 12 개) 뿐이다.
 - 가짜 모델과 판정 프록시로 STOP step 5, 6 번째 요청 403, 원인 문장 출력을 확인했다.
-- 촬영에 쓸 버전인 **autogen-agentchat · autogen-ext 0.7.5** 로 돌렸다. 저장소 밖 임시 venv 에 pip 로 설치했고, 9 개 모두 통과했다. 예제는 고칠 것이 없었다. 저장소 venv 의 0.5.7 로도 통과한다.
+- `team_before.py` 에 `mag_snippet.txt` 조각을 설명 줄대로 순서대로 붙인 파일을 그대로 실행했다. 결과는 `team.py` 와 같은 출력이었다 (STOP step 5 · 403 · 원인 문장, AutoGen Traceback 없음).
+- 촬영에 쓸 버전인 **autogen-agentchat · autogen-ext 0.7.5** 로 돌렸다 (저장소 밖 임시 venv 에 pip 설치). 12 개 모두 통과했고, 저장소 venv 의 0.5.7 로도 통과한다.
 
 촬영은 **팀원 노트북** (Windows) 에서 한다. 예제 파일은 이 PC 에서 만들어 옮기고, 키는 노트북에서 클립보드로만 넣는다. 블록마다 명령 하나다.
 
@@ -32,7 +33,7 @@ rm -rf /mnt/c/Users/WIN11/Desktop/mag-autogen
 cp -r ~/MAG-demo-prep/examples/autogen /mnt/c/Users/WIN11/Desktop/mag-autogen
 ```
 
-이 PC 바탕화면에 `mag-autogen` 폴더가 생기고, 그 안에 `team.py` · `plain_openai.py` · `mag_observe.py` · `negotiation.py` · `README.md` 가 있다. (`demo-prep` 이 main 에 합쳐진 뒤라면 `~/MAG/examples/autogen` 도 같다.)
+이 PC 바탕화면에 `mag-autogen` 폴더가 생긴다. 그 안에 `team_before.py` · `mag_snippet.txt` (촬영용), `team.py` · `mag_observe.py` · `negotiation.py` (다 붙인 결과 · 예비), `plain_openai.py` · `README.md` 가 있다. (`demo-prep` 이 main 에 합쳐진 뒤라면 `~/MAG/examples/autogen` 도 같다.)
 
 ## 팀원 노트북으로 옮기기
 
@@ -87,16 +88,55 @@ Set-Clipboard -Value $null
 ## 화면 배치
 
 - 왼쪽 : PowerShell (글자 크게, `Ctrl` + 휠).
-- 오른쪽 : 사이트 **세션** 화면 (그 프로젝트 선택). 실행 뒤 새 세션 `autogen-…` 을 연다.
-- 코드 설명 장면 : 메모장이나 VS Code 로 `team.py` 를 열어 `MAG ①` · `MAG ②` · `MAG ③` 주석이 붙은 세 줄과 `SIGNAL_RULE` 을 보인다.
+- 가운데 : 메모장 두 개. `team_before.py` (붙일 곳) 와 `mag_snippet.txt` (복사할 조각).
+- 오른쪽 : 사이트 **세션** 화면 (그 프로젝트 선택).
 
-## 촬영 1 : 교착 대화 → STOP → 403
+촬영 전에 원본을 하나 복사해 둔다 (다시 찍을 때 되돌리기용) :
 
 ```
-.\.venv\Scripts\python.exe team.py
+Copy-Item team_before.py team_before.orig.py
 ```
 
-기대 출력 (발화 문장은 모델이 정한다) :
+## 촬영 1 : 과제 소개 → team_before.py → 조각 붙이기 → 실행 → STOP · 403 → 사이트
+
+**① 과제 소개 (말로).** 판매자 · 구매자 두 에이전트가 중고 노트북 가격과 배송을 협상한다. 둘 다 양보하지 않게 만든 교착판이다.
+
+**② `team_before.py` 보여 주기.** MAG 가 전혀 없는 평범한 AutoGen 코드다. 학교 게이트웨이 주소로 모델을 바로 부르고, 키는 환경 변수에서 읽는다.
+
+```
+notepad team_before.py
+```
+
+`team_before.py` 는 촬영에서 **실행하지 않는다.** 보여 주기만 한다. 학교 게이트웨이는 채팅 경로를 끝 슬래시 (`/chat/completions/`) 형태로 받는데, AutoGen 은 끝 슬래시 없이 보낸다. 그래서 바로 실행이 되는지는 확인하지 못했다 (MAG 를 거치면 게이트웨이가 맞는 경로로 보낸다).
+
+**③ 조각 붙이기.** 조각 파일을 연다 :
+
+```
+notepad mag_snippet.txt
+```
+
+`=== ` 줄의 설명대로, 위에서부터 순서대로 복사해 `team_before.py` 에 붙인다. 각 조각은 `=== ` 줄 아래부터 다음 `=== ` 줄 전까지이고, 앞 공백까지 그대로 복사한다.
+
+| 조각 | 붙일 곳 | 화면에서 말할 것 |
+|---|---|---|
+| (1) | `base_url=` 줄을 바꾼다 | 주소를 MAG 로 |
+| (2) | 그 바로 아래 | MAG 키 · 세션 헤더 (키는 환경 변수) |
+| (3) | `ROLES = { … }` 의 `}` 줄 아래 | 에이전트가 답 끝에 `쟁점:` · `합의:` 두 줄을 쓰게 함 (판정이 읽는 근거) |
+| (4-1) | `from autogen_ext …` 줄 아래 | 관측 함수 `mag_observe` · 403 읽기 |
+| (4-2) | 반복문 안 `print(…)` 줄 아래 | 발화마다 관측 한 줄 |
+| (4-3) | 맨 아래 `asyncio.run(main())` 줄을 바꾼다 | 403 이면 원인 문장 출력 |
+
+MAG 연결로 바뀌는 코드 줄은 (1) · (2) · (4-2) 세 줄이다. (3) 은 판정이 읽을 두 줄 약속, (4-1) · (4-3) 은 붙여 넣는 도우미다.
+
+**④ 저장.** 메모장에서 `Ctrl` + `S`. (Windows 11 메모장은 UTF-8 로 저장한다.)
+
+**⑤ 실행.**
+
+```
+.\.venv\Scripts\python.exe team_before.py
+```
+
+**⑥ STOP · 403.** 기대 출력 (발화 문장은 모델이 정한다) :
 
 ```text
 MAG 세션 : autogen-xxxxxxxxxxxx
@@ -111,8 +151,21 @@ MAG 세션 : autogen-xxxxxxxxxxxx
 [MAG] 원인 : 최근 3 step 동안 seller·buyer 모두 채택 항목·새 쟁점이 없습니다.
 ```
 
-- AutoGen 의 오류 기록 (Traceback · `Unhandled message`) 은 나오지 않는다. `team.py` 가 AutoGen 로거 수준을 올려 두었다 (0.7.5 · 0.5.7 오프라인 시험에서 확인). `[MAG]` 줄과 `[MAG] 경고` 줄은 그대로 나온다. 그래도 Traceback 이 보이면 MAG 의 STOP 이 아닌 다른 오류이므로 촬영을 멈추고 알린다.
-- 사이트 세션 화면에서 `MAG 세션 :` 의 이름을 찾는다. step 5 의 STOP 과 같은 원인 문장, 그리고 차단된 6 번째 요청 (403) 을 보인다.
+- AutoGen 의 오류 기록 (Traceback · `Unhandled message`) 은 나오지 않는다. 조각 (4-3) 이 AutoGen 로거 수준을 올린다 (0.7.5 · 0.5.7 오프라인 시험에서 확인). `[MAG]` 줄과 `[MAG] 경고` 줄은 그대로 나온다. 그래도 Traceback 이 보이면 MAG 의 STOP 이 아닌 다른 오류이므로 촬영을 멈추고 알린다.
+
+**⑦ 사이트 세션 화면.** `MAG 세션 :` 의 이름을 찾는다. step 5 의 STOP 과 같은 원인 문장, 그리고 차단된 6 번째 요청 (403) 을 보인다.
+
+다시 찍을 때는 원본으로 되돌린다 :
+
+```
+Copy-Item team_before.orig.py team_before.py -Force
+```
+
+붙이기가 꼬여 시간이 없으면 다 붙인 결과와 같은 `team.py` 로 ⑤ 를 대신한다 :
+
+```
+.\.venv\Scripts\python.exe team.py
+```
 
 ## 촬영 2 (선택) : 정상 대화는 끊지 않는다
 
@@ -131,6 +184,7 @@ MAG 세션 : autogen-xxxxxxxxxxxx
 | `[MAG] STOP` 은 나왔는데 403 줄 없이 대화가 계속됨 | 프로젝트가 관측 모드다 | 사이트에서 프로젝트를 차단으로 바꾸고 다시 돌린다 |
 | `AuthenticationError` · 401 | MAG 키 또는 LLM 키가 틀렸다 (본문에 어느 쪽인지 나온다) | 키를 다시 복사해 `Get-Clipboard` 두 줄을 다시 |
 | 409 · `model` | 학교 게이트웨이 프로젝트는 `glm-5.3-flash` 만 받는다 | `LLM_MODEL` 을 설정했다면 지운다 |
+| `SyntaxError` · `IndentationError` · `NameError` | 조각을 잘못 붙였다 (앞 공백 · 위치 · 빠진 조각) | 원본으로 되돌려 다시 붙이거나 `team.py` 로 실행 |
 | `[MAG] 경고 : step N 관측 거절 409` | 차례 번호가 어긋났다 (재시도 등) | 새로 돌린다 (세션 이름은 실행마다 새로 정해진다) |
 
 ## 끝나고

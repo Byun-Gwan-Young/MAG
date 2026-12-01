@@ -10,6 +10,8 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import re
+import runpy
 import sys
 import tempfile
 import threading
@@ -244,6 +246,153 @@ class AutoGenTeamThroughBlockProxy(unittest.IsolatedAsyncioTestCase):
                          ["[seller] " + STALL["seller"], "[buyer] " + STALL["buyer"]] * 2 + ["[seller] " + STALL["seller"]])
         self.assertEqual(out[-1], "[MAG] 원인 : " + stop["message"])
         self.assertTrue(all(LLM_KEY not in line and MAG_KEY not in line for line in out))
+
+
+def snippet_pieces():
+    """mag_snippet.txt : {piece id: lines}, each piece from its "=== (id)" line to the next, trailing blanks dropped."""
+    pieces, key = {}, None
+    for line in (EXAMPLES / "mag_snippet.txt").read_text(encoding="utf-8").splitlines():
+        match = re.match(r"^=== \((\S+)\) ", line)
+        if match:
+            key = match.group(1)
+            pieces[key] = []
+        elif key is not None:
+            pieces[key].append(line)
+    for lines in pieces.values():
+        while lines and not lines[-1].strip():
+            lines.pop()
+    return pieces
+
+
+def apply_snippets(source, pieces):
+    """team_before.py with the pieces pasted where each piece's one-line note says, in the file's order."""
+    lines = source.splitlines()
+
+    def only(predicate, what):
+        hits = [i for i, line in enumerate(lines) if predicate(line)]
+        assert len(hits) == 1, (what, hits)
+        return hits[0]
+    i = only(lambda l: l.strip().startswith("base_url="), "base_url line")
+    lines[i:i + 1] = pieces["1"]                                            # (1) replaces the base_url line
+    lines[i + 1:i + 1] = pieces["2"]                                        # (2) right below it
+    start = only(lambda l: l.startswith("ROLES = {"), "ROLES block")
+    end = next(j for j in range(start, len(lines)) if lines[j] == "}")
+    lines[end + 1:end + 1] = pieces["3"]                                    # (3) below the ROLES block
+    last = max(i for i, l in enumerate(lines) if l.startswith(("import ", "from ")))
+    lines[last + 1:last + 1] = pieces["4-1"]                                # (4-1) below the import lines
+    i = only(lambda l: l.strip().startswith('print(f"[{message.source}]'), "print line")
+    lines[i + 1:i + 1] = pieces["4-2"]                                      # (4-2) below the print line
+    i = only(lambda l: l.strip() == "asyncio.run(main())", "asyncio.run line")
+    lines[i:i + 1] = pieces["4-3"]                                          # (4-3) replaces asyncio.run(main())
+    return "\n".join(lines) + "\n"
+
+
+class FilmingFiles(unittest.TestCase):
+    """C-19-17 filming : team_before.py (no MAG) + mag_snippet.txt pasted in order = team.py's behaviour."""
+
+    def run_file(self, path, client_kwargs, post=None):
+        """Run a file as __main__ with its AutoGen client sent through client_kwargs ; stdout, stderr, globals."""
+        import autogen_ext.models.openai as ext
+        real, seen = ext.OpenAIChatCompletionClient, []
+
+        def client(**kwargs):
+            seen.append(kwargs)
+            return real(**kwargs, **client_kwargs)
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.ExitStack() as stack:
+            stack.enter_context(mock.patch.dict("os.environ", {**ENV, "LLM_MODEL": demo_model()}))
+            stack.enter_context(mock.patch.object(ext, "OpenAIChatCompletionClient", client))
+            if post is not None:
+                stack.enter_context(mock.patch("httpx.post", post))
+            stack.enter_context(contextlib.redirect_stdout(stdout))
+            stack.enter_context(contextlib.redirect_stderr(stderr))
+            namespace = runpy.run_path(str(path), run_name="__main__")
+        return stdout.getvalue().splitlines(), stderr.getvalue(), namespace, seen
+
+    def test_before_is_plain_autogen_on_the_school_gateway(self):
+        text = (EXAMPLES / "team_before.py").read_text(encoding="utf-8")
+        code = text.split('"""', 2)[2]                                      # without the docstring
+        for word in ("mag.ai.kr", "X-Guardrail", "observations", "쟁점", "합의", "SIGNAL_RULE", "MAG_API_KEY"):
+            self.assertNotIn(word, code)
+        self.assertIn('base_url="https://factchat.mindlogic-kr-api.com/v1/gateway"', code)
+        self.assertIn('os.environ["LLM_API_KEY"]', code)
+        upstream = []
+
+        def school(request):
+            upstream.append((str(request.url), request.headers.get("authorization")))
+            return httpx2.Response(200, json=completion("100만 원 아래로는 팔 수 없습니다."))
+        out, err, _, seen = self.run_file(EXAMPLES / "team_before.py",
+                                          {"http_client": httpx2.AsyncClient(transport=httpx2.MockTransport(school))})
+        self.assertEqual(seen[0]["base_url"], "https://factchat.mindlogic-kr-api.com/v1/gateway")
+        self.assertNotIn("default_headers", seen[0])
+        self.assertTrue(upstream and all(u.startswith("https://factchat.mindlogic-kr-api.com/v1/gateway/")
+                                         and a == "Bearer " + LLM_KEY for u, a in upstream))
+        self.assertEqual(len([l for l in out if l.startswith(("[seller]", "[buyer]"))]), len(upstream))
+        self.assertFalse([l for l in out if l.startswith("[MAG]")])
+
+    def test_snippets_have_their_notes_and_the_same_signal_rule(self):
+        pieces = snippet_pieces()
+        self.assertEqual(list(pieces), ["1", "2", "3", "4-1", "4-2", "4-3"])
+        self.assertTrue(all(pieces.values()))
+        self.assertEqual(pieces["1"], ['        base_url="https://mag.ai.kr/v1",'])
+        self.assertEqual(len(pieces["2"]) + len(pieces["4-2"]), 2)
+        text = (EXAMPLES / "mag_snippet.txt").read_text(encoding="utf-8")
+        self.assertNotIn("gk_", text)
+        self.assertNotIn("sk-", text)
+
+    def test_before_plus_snippets_stops_at_step_5_like_team_py(self):
+        import team
+        pieces = snippet_pieces()
+        after = apply_snippets((EXAMPLES / "team_before.py").read_text(encoding="utf-8"), pieces)
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        path = Path(directory) / "team_before.py"
+        path.write_text(after, encoding="utf-8")
+
+        # importing team.py already raised the AutoGen loggers : back to unset, so (4-3) alone must hide the record.
+        import logging
+        for name in ("autogen_core", "autogen_agentchat"):
+            logger = logging.getLogger(name)
+            self.addCleanup(logger.setLevel, logger.level)
+            logger.setLevel(logging.NOTSET)
+        proxy = ProxyThread(by_role(STALL))
+        self.addCleanup(proxy.close)
+        observations = httpx.Client(transport=SyncBridge(proxy))
+        out, err, namespace, seen = self.run_file(
+            path, {"http_client": httpx2.AsyncClient(transport=AsyncBridge2(proxy))},
+            post=lambda url, **kwargs: observations.post(url, **kwargs))
+        session = namespace["SESSION"]
+        self.assertEqual((seen[0]["base_url"], seen[0]["max_retries"]), ("https://mag.ai.kr/v1", 0))
+        self.assertEqual(seen[0]["default_headers"], {"X-Guardrail-Key": MAG_KEY, "X-Guardrail-Session": session})
+        self.assertEqual(namespace["SIGNAL_RULE"], mag_observe.SIGNAL_RULE)
+        self.assertTrue(all(text.endswith(mag_observe.SIGNAL_RULE) for text in namespace["ROLES"].values()))
+        self.assertEqual(len(proxy.upstream), 5)                           # the sixth request was refused
+        self.assertEqual(out[-3:], [
+            "[MAG] STOP (step 5) : 최근 3 step 동안 seller·buyer 모두 채택 항목·새 쟁점이 없습니다.",
+            "[MAG] 차단 (403) : step 5 의 STOP 뒤라 모델 요청을 보내지 않았습니다.",
+            "[MAG] 원인 : 최근 3 step 동안 seller·buyer 모두 채택 항목·새 쟁점이 없습니다."])
+        for text in (err, "\n".join(out)):
+            self.assertNotIn("Traceback", text)
+            self.assertNotIn("Unhandled message", text)
+        self.assertTrue(all(LLM_KEY not in line and MAG_KEY not in line for line in out))
+
+        # The same lines as team.py (its session line aside) on a fresh proxy.
+        proxy2 = ProxyThread(by_role(STALL))
+        self.addCleanup(proxy2.close)
+        team_out = []
+
+        async def run_team():
+            with mock.patch.dict("os.environ", ENV), mock.patch.object(team, "MODEL", demo_model()):
+                client = team.make_client("autogen-same", http_client=httpx2.AsyncClient(transport=AsyncBridge2(proxy2)))
+                observer = mag_observe.MagObserver("autogen-same", http=httpx.Client(transport=SyncBridge(proxy2)),
+                                                   out=team_out.append)
+                try:
+                    await team.run(team.make_team(client, "stall"), observer, negotiation.TASK, out=team_out.append)
+                finally:
+                    await client.close()
+        with contextlib.redirect_stderr(io.StringIO()):
+            asyncio.run(run_team())
+        self.assertEqual(out[0], "MAG 세션 : " + session)                     # to find it on the site
+        self.assertEqual("\n".join(out[1:]).splitlines(), "\n".join(team_out).splitlines())
 
 
 if __name__ == "__main__":

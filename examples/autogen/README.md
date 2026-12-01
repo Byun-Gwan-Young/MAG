@@ -10,6 +10,13 @@
 
 **판정은 관측이 있어야 납니다.** ① · ② 만 바꾸면 모델 요청이 MAG 를 거쳐 기록은 남지만, 판정 · STOP 은 나지 않습니다. 판정기는 모델 발화를 읽지 않고 관측만 읽습니다.
 
+## 촬영용 : `team_before.py` + `mag_snippet.txt`
+
+- `team_before.py` : MAG 가 전혀 없는 평범한 AutoGen 코드다 (같은 교착판 과제, 학교 게이트웨이 주소로 바로 감, 두 줄 약속 없음).
+- `mag_snippet.txt` : 화면에서 복사해 붙일 조각이다. (1) `base_url` 한 줄, (2) `default_headers` 한 줄, (3) `SIGNAL_RULE`, (4-1) 관측 함수 · 403 읽기, (4-2) 반복문 안 호출 한 줄, (4-3) 403 처리 (AutoGen 로거 수준 올림 포함) 순서이고, 각 조각 위에 붙일 곳 설명이 한 줄씩 있다.
+- 순서대로 다 붙이면 `team.py` 와 같은 동작이다. 오프라인 시험이 실제로 붙여서 실행해 확인한다.
+- 촬영 순서 : [`reports/c19-17/video-windows.md`](../../reports/c19-17/video-windows.md).
+
 ## 판정이 읽는 두 줄 (`SIGNAL_RULE`)
 
 에이전트의 system message 끝에 붙이는 약속이다. 에이전트는 답의 마지막 두 줄을 이렇게 쓴다 :
