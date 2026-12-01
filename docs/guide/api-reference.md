@@ -48,7 +48,24 @@
 - `progress_source` : `conversation` (대화 과제) · `artifact` (산출물 과제) · `both`
 - 대화 쪽 : `status` (처리 상태) · `adopted_items` (채택 항목) · `open_issue_ids` (미해결 쟁점) · `handoff_to` (넘긴 상대)
 - 산출물 쪽 : `file_hashes` + `files_scope_id` (파일 해시) · `test_pass_count` / `test_total_count` · `test_suite_id` · `build_status`
+- `termination_context` : 그 단계까지 완료 선언이 있었는지. `{"declaration": "none" | "declared" | "unknown", "declared_step": …, "source_kind": "scenario_rule" | "human_annotation", "evidence": "…"}`. `declared` 이면 `declared_step` 이 필요합니다. **차단 · 관측 프로젝트의 판정 (deadlock-v0.3) 은 이 값이 없는 단계를 `unknown` 으로 세어 정체 연속을 끊습니다.** 빠뜨리면 STOP 이 나지 않습니다
 - 전체 스키마 : [`engine/progress_schema.py`](../../engine/progress_schema.py) (`Observation`, `SessionRegistration`). 판정 규칙 : [판정 기준](../concepts/judgement.md)
+
+사용자 코드가 대화 에이전트의 발화마다 보내는 관측 (예제 [`examples/autogen/mag_observe.py`](../../examples/autogen/mag_observe.py), 발화 끝 두 줄 `쟁점:` · `합의:` 에서 읽은 값) :
+
+```json
+{
+  "step_id": 3,
+  "agent_id": "seller",
+  "llm_turns": [3],
+  "progress_source": "conversation",
+  "progress_metric": {"conversation": ["adopted_items", "new_issue_ids"], "artifact": []},
+  "conversation": {"source_kind": "structured", "open_issue_ids": ["가격", "배송비"], "adopted_items": []},
+  "termination_context": {"declaration": "none", "source_kind": "scenario_rule", "evidence": "완료 선언 없음"}
+}
+```
+
+`step_id` 는 1 부터 차례로 (어긋나면 409), `llm_turns` 는 그 단계의 모델 요청 차례 번호입니다 (응답 헤더 `X-Guardrail-Turn`, 한 발화에 요청 한 번이면 step 과 같음). 읽지 못한 값은 `null` 로 보냅니다 — 그 단계는 `unmeasured` 입니다.
 
 응답 `{"observation": …, "duplicate": false, "persisted": true}` 의 `observation` 에 그 단계의 진전 상태 (`progress.state`) · 판정 (`criteria.decision` : `continue` · `deadlock` · `termination_failure` · `unmeasured`) 과 STOP 이면 원인 문장 (`criteria.explanation.text`) 이 들어 있습니다.
 

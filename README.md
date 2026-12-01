@@ -65,16 +65,19 @@ flowchart LR
 
 1. [mag.ai.kr](https://mag.ai.kr) 에 구글 계정으로 가입하고 **프로젝트**를 만듭니다 (관측 · 차단, LLM 제공자 선택)
 2. **API 키** 메뉴에서 MAG 키 (`gk_…`) 를 발급합니다 — 원문은 한 번만 보입니다
-3. 에이전트의 `base_url` 과 헤더만 바꿉니다. LLM 키는 그대로 넘기고, MAG 는 저장하지 않습니다
+3. 에이전트 코드에서 세 줄을 바꿉니다 : `base_url`, 헤더, 그리고 발화마다 관측 한 줄. LLM 키는 그대로 넘기고, MAG 는 저장하지 않습니다
 
 ```python
-client = OpenAI(base_url="https://mag.ai.kr/v1", api_key=LLM_KEY,
-                default_headers={"X-Guardrail-Key": MAG_KEY,
-                                 "X-Guardrail-Session": "run-001"})
-client.chat.completions.create(model="gpt-4.1-mini", messages=messages)
+client = OpenAIChatCompletionClient(model=MODEL, api_key=LLM_KEY,
+    base_url="https://mag.ai.kr/v1",                                             # ① 주소
+    default_headers={"X-Guardrail-Key": MAG_KEY, "X-Guardrail-Session": SESSION}, # ② 헤더
+    model_info=MODEL_INFO, max_retries=0)
+...
+async for message in team.run_stream(task=TASK):
+    mag_observe(message)                                                         # ③ 관측
 ```
 
-판정은 실행기가 단계마다 보내는 관측 (`POST /sessions/observations`) 을 읽고 냅니다. AutoGen · LangChain · curl 과 관측 본문은 [에이전트 연결](docs/guide/connect-agents.md).
+**판정은 관측이 있어야 납니다.** 모델 요청만 MAG 를 거치면 기록만 남고 STOP 은 나지 않습니다. `mag_observe` 는 에이전트 발화 끝의 두 줄 (`쟁점: …` / `합의: …`) 을 읽어 `POST /sessions/observations` 로 보냅니다. 이때 `termination_context` 를 함께 보내야 판정됩니다. 차단 프로젝트에서는 STOP 뒤 모델 요청이 403 으로 돌아오고, 예제는 그 원인 문장을 출력합니다. 전체 예제 (AutoGen · openai SDK) 와 오프라인 테스트 : [`examples/autogen/`](examples/autogen/README.md). LangChain · curl 과 관측 본문 : [에이전트 연결](docs/guide/connect-agents.md).
 
 ---
 
@@ -116,6 +119,7 @@ AI-agent-guardrail-harness/
 ├── frontend/                              서버 : React 화면 (Vite)
 ├── deploy/                                서버 : AWS 배포 · 두 칸 전환 · Caddy · systemd (deploy/aws/)
 ├── experiments/                           실행기 : 시나리오 · 대화 실행, 도구 계약
+├── examples/                              사용자 방식 연결 예제 : AutoGen · openai SDK + 관측 함수 (examples/autogen/)
 ├── scenarios/                             시나리오 정의 (데모 11 종은 동결)
 ├── scenario_assets/                       시나리오 입력 자료 (코드 · 정책 문서 · 가짜 주문 DB)
 ├── scenario_judges/                       대화 과제 완료 판정 함수

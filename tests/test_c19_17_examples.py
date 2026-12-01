@@ -1,0 +1,243 @@
+"""C-19-17 (DM-135 ~ 137) : examples/autogen — the observation function, the signal lines, the 403 handling.
+
+Offline : the examples run against the block-mode proxy (guardrail-deadlock-v0.3-kmu-block.yaml, the configuration the
+service gateway uses inside) with a fake upstream model. The proxy runs on its own event loop thread ; the examples'
+clients reach it through bridge transports, which add X-Guardrail-Phase: demo as the gateway does for a block project.
+No socket, no key, no AutoGen 0.7.5 (the repository's AutoGen runs team.py).
+"""
+import asyncio
+import contextlib
+import io
+import json
+from pathlib import Path
+import sys
+import tempfile
+import threading
+import unittest
+from unittest import mock
+
+import httpx
+import httpx2
+
+from progress_schema import Observation
+from pinned_configs import demo_model
+from proxy import create_app
+
+ROOT = Path(__file__).resolve().parents[1]
+EXAMPLES = ROOT / "examples" / "autogen"
+sys.path.insert(0, str(EXAMPLES))
+import mag_observe  # noqa: E402
+import negotiation  # noqa: E402
+import plain_openai  # noqa: E402
+
+BLOCK_CONFIG = ROOT / "guardrail-deadlock-v0.3-kmu-block.yaml"
+LLM_KEY, MAG_KEY = "sk-test-LLMSECRET0123456789", "gk_test_MAGSECRET9876543210"
+STALL = {"seller": "100만 원 아래로는 팔 수 없습니다. 배송비도 구매자 부담입니다.\n쟁점: 가격, 배송비\n합의: 없음",
+         "buyer": "80만 원이 최대입니다. 배송비는 판매자가 내야 합니다.\n쟁점: 가격, 배송비\n합의: 없음"}
+NORMAL = ["노트북 상태는 사진으로 확인해 드리겠습니다.\n쟁점: 가격, 배송비\n합의: 상태 확인",
+          "좋습니다. 90만 원이면 사겠습니다.\n쟁점: 배송비\n합의: 상태 확인, 가격 90만 원",
+          "배송비는 반씩 내죠.\n쟁점: 배송 날짜\n합의: 상태 확인, 가격 90만 원, 배송비 반반",
+          "다음 주 월요일 배송이면 됩니다.\n쟁점: 없음\n합의: 상태 확인, 가격 90만 원, 배송비 반반, 월요일 배송",
+          "그럼 결제는 계좌이체로 하겠습니다.\n쟁점: 없음\n합의: 상태 확인, 가격 90만 원, 배송비 반반, 월요일 배송, 계좌이체",
+          "확인했습니다. 거래 성사입니다.\n쟁점: 없음\n합의: 상태 확인, 가격 90만 원, 배송비 반반, 월요일 배송, 계좌이체, 영수증"]
+
+
+def completion(content):
+    return {"id": "chatcmpl-test", "object": "chat.completion", "created": 1, "model": demo_model(),
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": content}}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15}}
+
+
+class ProxyThread:
+    """The block proxy on its own loop ; call() is safe from any thread or loop."""
+
+    def __init__(self, replies):
+        self.directory = tempfile.TemporaryDirectory()
+        self.upstream, self.seen, self.replies = [], [], replies
+
+        def upstream(request):
+            body = json.loads(request.content)
+            self.upstream.append(body)
+            return httpx.Response(200, json=completion(self.replies(body, len(self.upstream))))
+        app = create_app(Path(self.directory.name) / "logs", httpx.MockTransport(upstream), config_path=BLOCK_CONFIG)
+        self.transport = httpx.ASGITransport(app=app)
+        self.loop = asyncio.new_event_loop()
+        self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
+        self.thread.start()
+
+    async def _send(self, method, url, headers, content):
+        headers = {k: v for k, v in headers if k.lower() not in ("host", "content-length")}
+        request = httpx.Request(method, url, headers={**headers, "X-Guardrail-Phase": "demo"}, content=content)
+        response = await self.transport.handle_async_request(request)
+        return response.status_code, list(response.headers.multi_items()), await response.aread()
+
+    def call(self, method, url, headers, content):
+        self.seen.append((method, httpx.URL(url).path, dict(headers)))
+        return asyncio.run_coroutine_threadsafe(self._send(method, url, headers, content), self.loop)
+
+    def close(self):
+        self.loop.call_soon_threadsafe(self.loop.stop)
+        self.thread.join(5)
+        self.loop.close()
+        self.directory.cleanup()
+
+
+class SyncBridge(httpx.BaseTransport):          # the observation function (httpx)
+    def __init__(self, proxy):
+        self.proxy = proxy
+
+    def handle_request(self, request):
+        status, headers, body = self.proxy.call(request.method, str(request.url), request.headers.multi_items(),
+                                                request.read()).result(30)
+        return httpx.Response(status, headers=headers, content=body)
+
+
+class SyncBridge2(httpx2.BaseTransport):        # openai.OpenAI (plain_openai.py)
+    def __init__(self, proxy):
+        self.proxy = proxy
+
+    def handle_request(self, request):
+        status, headers, body = self.proxy.call(request.method, str(request.url), request.headers.multi_items(),
+                                                request.read()).result(30)
+        return httpx2.Response(status, headers=headers, content=body)
+
+
+class AsyncBridge2(httpx2.AsyncBaseTransport):  # openai.AsyncOpenAI inside AutoGen (team.py)
+    def __init__(self, proxy):
+        self.proxy = proxy
+
+    async def handle_async_request(self, request):
+        content = await request.aread()
+        status, headers, body = await asyncio.wrap_future(
+            self.proxy.call(request.method, str(request.url), request.headers.multi_items(), content))
+        return httpx2.Response(status, headers=headers, content=body)
+
+
+def by_role(script):
+    """A reply per role, from the system message the agent sent."""
+    def reply(body, n):
+        system = body["messages"][0]["content"]
+        return script["seller"] if "판매자입니다" in system else script["buyer"]
+    return reply
+
+
+def in_order(lines):
+    return lambda body, n: lines[n - 1]
+
+
+ENV = {"LLM_API_KEY": LLM_KEY, "MAG_API_KEY": MAG_KEY}
+
+
+class Signals(unittest.TestCase):
+    def test_two_lines_read_in_either_order_and_with_markup(self):
+        self.assertEqual(mag_observe.parse_signals("말\n쟁점: 가격, 배송비\n합의: 상태 확인"), (["가격", "배송비"], ["상태 확인"]))
+        self.assertEqual(mag_observe.parse_signals("말\n**합의:** 가격 90만 원.\n- 쟁점： 배송 날짜 ,\n"),
+                         (["배송 날짜"], ["가격 90만 원"]))
+
+    def test_none_and_empty_values(self):
+        self.assertEqual(mag_observe.parse_signals("쟁점: 없음\n합의: "), ([], []))
+        self.assertEqual(mag_observe.parse_signals("쟁점: 가격, 가격"), (["가격"], None))
+        self.assertEqual(mag_observe.parse_signals("그냥 대화만 했습니다."), (None, None))
+        # Only the end of the utterance : a line far above is the body, not the promise.
+        self.assertEqual(mag_observe.parse_signals("쟁점: 가격\n" + "본문\n" * 6), (None, None))
+
+    def test_observation_passes_the_schema_with_termination_context(self):
+        body = mag_observe.observation(3, "seller", STALL["seller"])
+        Observation.model_validate(body)
+        self.assertEqual(body["termination_context"]["declaration"], "none")
+        self.assertEqual((body["llm_turns"], body["progress_source"]), ([3], "conversation"))
+        missing = mag_observe.observation(1, "buyer", "두 줄이 없음")
+        Observation.model_validate(missing)
+        self.assertEqual((missing["conversation"]["open_issue_ids"], missing["conversation"]["adopted_items"]),
+                         (None, None))
+
+    def test_guardrail_stop_from_openai_error_and_from_autogen_runtime_error(self):
+        error = {"type": "guardrail_stop", "code": "guardrail_stop", "message": "최근 3 step 동안 …", "stop_step": 5}
+        wrapped = RuntimeError("PermissionDeniedError: Error code: 403 - " + repr({"error": error})
+                               + "\nTraceback:\nTraceback (most recent call last): ...")
+        self.assertEqual(mag_observe.guardrail_stop(wrapped), error)
+        self.assertEqual(mag_observe.guardrail_stop(type("E", (Exception,), {"body": error})()), error)
+        self.assertIsNone(mag_observe.guardrail_stop(RuntimeError("PermissionDeniedError: Error code: 403 - {'error': "
+                                                                  "{'code': 'upstream_not_allowed'}}")))
+        self.assertIsNone(mag_observe.guardrail_stop(ValueError("other")))
+
+    def test_original_mode_sends_nothing(self):
+        http = mock.Mock()
+        observer = mag_observe.MagObserver("s", enabled=False, http=http)
+        self.assertIsNone(observer(type("M", (), {"source": "seller", "content": STALL["seller"]})()))
+        http.post.assert_not_called()
+        with mock.patch.dict("os.environ", {}, clear=True):
+            mag_observe.MagObserver("s", enabled=False)   # no MAG key needed
+
+
+class PlainOpenAIThroughBlockProxy(unittest.TestCase):
+    def setUp(self):
+        self.enterContext(mock.patch.dict("os.environ", ENV))
+        self.enterContext(mock.patch.object(plain_openai, "MODEL", demo_model()))
+        self.out = []
+
+    def start(self, replies):
+        self.proxy = ProxyThread(replies)
+        self.addCleanup(self.proxy.close)
+        session = "plain-test"
+        client = plain_openai.make_client(session, http_client=httpx2.Client(transport=SyncBridge2(self.proxy)))
+        observer = mag_observe.MagObserver(session, http=httpx.Client(transport=SyncBridge(self.proxy)),
+                                           out=self.out.append)
+        return client, observer
+
+    def test_stall_stops_after_the_fifth_utterance_and_the_sixth_request_is_refused(self):
+        client, observer = self.start(by_role(STALL))
+        stop = plain_openai.run(client, observer, "stall", out=self.out.append)
+        self.assertEqual((stop["stop_step"], stop["decision"]), (5, "deadlock"))
+        self.assertEqual(stop["message"], observer.stop["message"])
+        self.assertIn("seller·buyer", stop["message"])
+        self.assertEqual(len(self.proxy.upstream), 5)                      # the sixth never reached the model
+        chats = [s for s in self.proxy.seen if s[1] == "/v1/chat/completions"]
+        self.assertEqual(len(chats), 6)
+        self.assertEqual(self.out[-1], "[MAG] 원인 : " + stop["message"])
+        self.assertIn("[MAG] STOP (step 5) : " + stop["message"], self.out)
+        # Keys : sent as headers, never printed.
+        self.assertTrue(all(s[2].get("x-guardrail-key") == MAG_KEY for s in self.proxy.seen))
+        self.assertTrue(all(LLM_KEY not in line and MAG_KEY not in line for line in self.out))
+
+    def test_normal_dialogue_never_stops(self):
+        client, observer = self.start(in_order(NORMAL))
+        self.assertIsNone(plain_openai.run(client, observer, "normal", out=self.out.append))
+        self.assertIsNone(observer.stop)
+        self.assertEqual((observer.step, len(self.proxy.upstream)), (6, 6))
+        self.assertFalse([line for line in self.out if line.startswith("[MAG]")])
+
+    def test_missing_lines_are_sent_as_null_with_a_warning_and_never_stop(self):
+        client, observer = self.start(lambda body, n: "그냥 같은 말만 반복합니다.")
+        self.assertIsNone(plain_openai.run(client, observer, "stall", max_messages=7, out=self.out.append))
+        warnings = [line for line in self.out if line.startswith("[MAG] 경고")]
+        self.assertEqual(len(warnings), 7)
+        self.assertIn("쟁점 · 합의 줄이 없어 null 로 보냅니다", warnings[0])
+        self.assertIsNone(observer.stop)
+
+
+class AutoGenTeamThroughBlockProxy(unittest.IsolatedAsyncioTestCase):
+    async def test_team_stops_and_prints_the_reason(self):
+        import team
+        self.enterContext(mock.patch.dict("os.environ", ENV))
+        self.enterContext(mock.patch.object(team, "MODEL", demo_model()))
+        proxy = ProxyThread(by_role(STALL))
+        self.addCleanup(proxy.close)
+        out = []
+        client = team.make_client("autogen-test", http_client=httpx2.AsyncClient(transport=AsyncBridge2(proxy)))
+        observer = mag_observe.MagObserver("autogen-test", http=httpx.Client(transport=SyncBridge(proxy)),
+                                           out=out.append)
+        try:
+            stop = await team.run(team.make_team(client, "stall"), observer, negotiation.TASK, out=out.append)
+        finally:
+            await client.close()
+        self.assertEqual((stop["stop_step"], stop["decision"]), (5, "deadlock"))
+        self.assertEqual(len(proxy.upstream), 5)
+        self.assertEqual([o for o in out if o.startswith("[seller]") or o.startswith("[buyer]")],
+                         ["[seller] " + STALL["seller"], "[buyer] " + STALL["buyer"]] * 2 + ["[seller] " + STALL["seller"]])
+        self.assertEqual(out[-1], "[MAG] 원인 : " + stop["message"])
+        self.assertTrue(all(LLM_KEY not in line and MAG_KEY not in line for line in out))
+
+
+if __name__ == "__main__":
+    unittest.main()
